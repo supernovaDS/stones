@@ -1,12 +1,53 @@
 import { Check, Trash2, Workflow, X, XCircle } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { toInputDate } from "../../utils/date";
+import { getArchivedPageIds } from "../../utils/helpers";
 import { IconButton, Checkbox } from "../ui";
 import { getVirtualTasksForDate } from "../../utils/recurrence";
+import { parseVirtualTaskId } from "../../store/storeHelpers";
+
+function createsDependencyCycle(taskId, candidateId, depsByTaskId) {
+  if (!taskId || !candidateId) return false;
+  if (candidateId === taskId) return true;
+
+  const visited = new Set();
+  const queue = [candidateId];
+  while (queue.length > 0) {
+    const currentId = queue.shift();
+    if (currentId === taskId) return true;
+    if (!currentId || visited.has(currentId)) continue;
+    visited.add(currentId);
+    const deps = depsByTaskId.get(currentId);
+    if (Array.isArray(deps)) {
+      for (const depId of deps) {
+        if (depId === taskId) return true;
+        if (!visited.has(depId)) queue.push(depId);
+      }
+    }
+  }
+  return false;
+}
 
 export function TaskDetailPanel() {
-  const { addSubtask, blocks, deleteBlock, deleteSubtask, pages, selectedTaskId, setActivePage, setSelectedTask, setTaskDependencies, toggleTask, toggleFailTask, updateSubtask, updateTask } = useAppStore();
+  const { addSubtask, blocks, deleteBlock, deleteSubtask, pages, selectedTaskId, setActivePage, setSelectedTask, setTaskDependencies, toggleTask, toggleFailTask, updateSubtask, updateTask } = useAppStore(
+    useShallow((state) => ({
+      addSubtask: state.addSubtask,
+      blocks: state.blocks,
+      deleteBlock: state.deleteBlock,
+      deleteSubtask: state.deleteSubtask,
+      pages: state.pages,
+      selectedTaskId: state.selectedTaskId,
+      setActivePage: state.setActivePage,
+      setSelectedTask: state.setSelectedTask,
+      setTaskDependencies: state.setTaskDependencies,
+      toggleTask: state.toggleTask,
+      toggleFailTask: state.toggleFailTask,
+      updateSubtask: state.updateSubtask,
+      updateTask: state.updateTask
+    }))
+  );
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -15,38 +56,70 @@ export function TaskDetailPanel() {
         return;
       }
       if (
-        event.target.closest('[data-prevent-outside-close="true"]') ||
-        event.target.closest('.prevent-outside-close')
+        event.target.closest?.('[data-prevent-outside-close="true"]') ||
+        event.target.closest?.(".prevent-outside-close") ||
+        event.target.closest?.(".block-context-menu") ||
+        event.target.closest?.(".modal-backdrop") ||
+        event.target.closest?.("[data-sonner-toaster]")
       ) {
         return;
       }
       setSelectedTask(undefined);
     };
 
-    document.addEventListener("click", handleOutsideClick);
+    document.addEventListener("mousedown", handleOutsideClick);
     return () => {
-      document.removeEventListener("click", handleOutsideClick);
+      document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, [setSelectedTask]);
-  
-  let task;
-  let isVirtual = false;
-  if (selectedTaskId && selectedTaskId.startsWith("virtual_")) {
-    isVirtual = true;
-    const cleaned = selectedTaskId.substring("virtual_".length);
-    const lastUnderscore = cleaned.lastIndexOf("_");
-    const templateId = cleaned.substring(0, lastUnderscore);
-    const dateStr = cleaned.substring(lastUnderscore + 1);
-    const virtualTasks = getVirtualTasksForDate(dateStr, blocks);
-    task = virtualTasks.find((t) => t.id === selectedTaskId);
-  } else {
-    task = blocks.find((block) => block.id === selectedTaskId);
-  }
+
+  const { task, isVirtual } = useMemo(() => {
+    if (!selectedTaskId) return { task: null, isVirtual: false };
+    if (selectedTaskId.startsWith("virtual_")) {
+      const { dateStr } = parseVirtualTaskId(selectedTaskId);
+      const virtualTasks = getVirtualTasksForDate(dateStr, blocks);
+      return {
+        task: virtualTasks.find((t) => t.id === selectedTaskId) || null,
+        isVirtual: true
+      };
+    }
+    return {
+      task: blocks.find((block) => block.id === selectedTaskId) || null,
+      isVirtual: false
+    };
+  }, [blocks, selectedTaskId]);
+
+  const archivedPageIds = useMemo(() => getArchivedPageIds(pages), [pages]);
+
+  const { otherTasks, cycleCandidateIds } = useMemo(() => {
+    if (!task || task.type !== "task" || isVirtual) {
+      return { otherTasks: [], cycleCandidateIds: new Set() };
+    }
+    const depsByTaskId = new Map();
+    const candidates = [];
+    for (const block of blocks) {
+      if (block.type !== "task" || block.deleted) continue;
+      depsByTaskId.set(block.id, block.content?.dependencyIds ?? []);
+      if (
+        block.id !== task.id &&
+        !block.metadata?.archived &&
+        !archivedPageIds.has(block.pageId)
+      ) {
+        candidates.push(block);
+      }
+    }
+    const cycleIds = new Set();
+    for (const candidate of candidates) {
+      if (createsDependencyCycle(task.id, candidate.id, depsByTaskId)) {
+        cycleIds.add(candidate.id);
+      }
+    }
+    return { otherTasks: candidates, cycleCandidateIds: cycleIds };
+  }, [task, isVirtual, blocks, archivedPageIds]);
 
   if (!task || task.type !== "task") return null;
   const page = pages.find((item) => item.id === task.pageId);
   const source = blocks.find((block) => block.id === task.sourceBlockId);
-  const otherTasks = blocks.filter((block) => block.type === "task" && block.id !== task.id);
   const dependencies = task.content.dependencyIds ?? [];
 
   return (
@@ -145,15 +218,35 @@ export function TaskDetailPanel() {
           <section className="grid gap-2">
             <h4 className="text-sm font-black">Dependencies</h4>
             <div className="max-h-36 overflow-auto rounded-lg border-[3px] border-black bg-white p-2 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
-              {otherTasks.map((candidate) => (
-                <label className="flex items-center gap-2 py-1 text-sm" key={candidate.id}>
-                  <Checkbox checked={dependencies.includes(candidate.id)} onChange={(event) => {
-                    const next = event.target.checked ? [...dependencies, candidate.id] : dependencies.filter((id) => id !== candidate.id);
-                    void setTaskDependencies(task.id, next);
-                  }} />
-                  {candidate.content.title}
-                </label>
-              ))}
+              {otherTasks.map((candidate) => {
+                const isChecked = dependencies.includes(candidate.id);
+                const wouldCycle = !isChecked && cycleCandidateIds.has(candidate.id);
+                return (
+                  <label
+                    className={`flex items-center gap-2 py-1 text-sm ${wouldCycle ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                    key={candidate.id}
+                    title={wouldCycle ? "Would create a circular dependency" : undefined}
+                  >
+                    <Checkbox
+                      checked={isChecked}
+                      disabled={wouldCycle}
+                      onChange={(event) => {
+                        if (wouldCycle) return;
+                        const next = event.target.checked
+                          ? [...dependencies, candidate.id]
+                          : dependencies.filter((id) => id !== candidate.id);
+                        void setTaskDependencies(task.id, next);
+                      }}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{candidate.content.title || "Untitled task"}</span>
+                    {wouldCycle && (
+                      <span className="shrink-0 text-[10px] font-black uppercase text-red-600 dark:text-red-400">
+                        Cycle
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
             </div>
           </section>
         )}

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { X, Archive, ArchiveRestore, Trash2, Search, Layers } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 
 export function ArchivedPagesModal() {
@@ -9,22 +10,52 @@ export function ArchivedPagesModal() {
     deletePage,
     setArchivedPagesOpen,
     setUnarchiveModalPage
-  } = useAppStore();
+  } = useAppStore(
+    useShallow((state) => ({
+      pages: state.pages,
+      blocks: state.blocks,
+      deletePage: state.deletePage,
+      setArchivedPagesOpen: state.setArchivedPagesOpen,
+      setUnarchiveModalPage: state.setUnarchiveModalPage
+    }))
+  );
 
   const [searchQuery, setSearchQuery] = useState("");
 
-  const archivedPages = pages
-    .filter((p) => p.archived)
-    .sort((a, b) => new Date(b.archivedAt || b.updatedAt) - new Date(a.archivedAt || a.updatedAt));
-
-  const filteredPages = archivedPages.filter((p) =>
-    p.title.toLowerCase().includes(searchQuery.toLowerCase())
+  const archivedPages = useMemo(
+    () =>
+      pages
+        .filter((p) => p.archived)
+        .sort((a, b) => new Date(b.archivedAt || b.updatedAt) - new Date(a.archivedAt || a.updatedAt)),
+    [pages]
   );
 
+  const filteredPages = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    return archivedPages.filter((p) => p.title.toLowerCase().includes(q));
+  }, [archivedPages, searchQuery]);
+
+  const countsByPageId = useMemo(() => {
+    const map = new Map();
+    for (const block of blocks) {
+      if (!block?.pageId || block.deleted) continue;
+      let entry = map.get(block.pageId);
+      if (!entry) {
+        entry = { total: 0, tasks: 0 };
+        map.set(block.pageId, entry);
+      }
+      entry.total += 1;
+      if (block.type === "task") {
+        entry.tasks += 1;
+      }
+    }
+    return map;
+  }, [blocks]);
+
   return (
-    <div className="modal-backdrop animate-fade-in" onClick={() => setArchivedPagesOpen(false)}>
+    <div className="modal-backdrop" onClick={() => setArchivedPagesOpen(false)}>
       <div
-        className="modal-card w-[min(90vw,650px)] max-h-[90vh] overflow-y-auto p-6 animate-scale-in"
+        className="modal-card w-[min(90vw,650px)] max-h-[90vh] overflow-y-auto p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -83,8 +114,7 @@ export function ArchivedPagesModal() {
         ) : (
           <div className="grid gap-3 pr-1">
             {filteredPages.map((page) => {
-              const pageBlocks = blocks.filter((b) => b.pageId === page.id);
-              const taskCount = pageBlocks.filter((b) => b.type === "task").length;
+              const counts = countsByPageId.get(page.id) ?? { total: 0, tasks: 0 };
 
               const archivedDate = page.archivedAt
                 ? new Date(page.archivedAt).toLocaleDateString(undefined, {
@@ -109,8 +139,8 @@ export function ArchivedPagesModal() {
                       </span>
                       <span className="text-xs font-bold text-stone-500 dark:text-[#7a7670] flex items-center gap-1.5">
                         <Layers size={12} />
-                        {pageBlocks.length} block{pageBlocks.length !== 1 ? "s" : ""}
-                        {taskCount > 0 && ` (${taskCount} task${taskCount !== 1 ? "s" : ""})`}
+                        {counts.total} block{counts.total !== 1 ? "s" : ""}
+                        {counts.tasks > 0 && ` (${counts.tasks} task${counts.tasks !== 1 ? "s" : ""})`}
                       </span>
                     </div>
                   </div>

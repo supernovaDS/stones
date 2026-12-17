@@ -7,20 +7,12 @@
     grid-column: span 8 / span 8;
   }
 
-  .span-7 {
-    grid-column: span 7 / span 7;
-  }
-
-  .span-5 {
-    grid-column: span 5 / span 5;
-  }
-
   .span-4 {
     grid-column: span 4 / span 4;
   }
 
-  /* ── Hamburger button (hidden on desktop) ──────────────────── */
-  .menu-toggle {
+  /* ── Sidebar close button (hidden on desktop) ──────────────── */
+  .sidebar-close-btn {
     display: none;
   }
 
@@ -44,10 +36,10 @@
   }
 
   /* ═══════════════════════════════════════════════════════════
-     BREAKPOINT: ≤ 1100px  (tablet / small desktop)
+     BREAKPOINT: ≤ 1440px  (laptop / small desktop)
      ═══════════════════════════════════════════════════════════ */
   @media (max-width: 1440px) {
-    .header-btn-label:not(.sync-status-label) {
+    .topbar-actions .header-btn-label:not(.sync-status-label) {
       display: none;
     }
 
@@ -62,11 +54,6 @@
      BREAKPOINT: ≤ 1024px  (tablet / small desktop)
      ═══════════════════════════════════════════════════════════ */
   @media (max-width: 1024px) {
-    /* Show hamburger menu */
-    .menu-toggle {
-      display: inline-grid;
-    }
-
     .layout-grid {
       grid-template-columns: 1fr;
       padding: 0.75rem;
@@ -103,7 +90,6 @@
       display: block;
       position: fixed;
       inset: 0;
-      right: auto;
       z-index: 49;
       width: 100vw;
       max-width: 100vw;
@@ -125,10 +111,6 @@
     .content-shell {
       padding: 0;
     }
-
-    .topbar {
-      top: 0.75rem;
-    }
   }
 
   /* ═══════════════════════════════════════════════════════════
@@ -141,11 +123,7 @@
 
     .span-12,
     .span-8,
-    .span-7,
-    .span-6,
-    .span-5,
-    .span-4,
-    .span-3 {
+    .span-4 {
       grid-column: 1 / -1;
     }
 
@@ -167,7 +145,7 @@
       font-size: 1.4rem;
     }
 
-    .header-btn-label {
+    .topbar-actions .header-btn-label {
       display: none;
     }
 
@@ -179,11 +157,6 @@
 
     .sync-refresh-icon {
       display: none;
-    }
-
-    /* Heatmap: shrink to 7 cols */
-    .heatmap-grid {
-      grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
     }
 
     .heatmap-header {
@@ -219,13 +192,13 @@
       gap: 0.75rem !important;
     }
 
-    .bento-card, .app-card, article[class*="bento-card"], .block-shell {
+    .bento-card {
       padding: 0.75rem !important;
       border-width: 2px !important;
       box-shadow: 3px 3px 0 #111111 !important;
     }
 
-    .dark .bento-card, .dark .app-card {
+    .dark .bento-card {
       box-shadow: 2px 2px 0 var(--dark-shadow) !important;
     }
 
@@ -251,7 +224,6 @@
       justify-content: space-between !important;
       align-items: center !important;
       gap: 0.5rem !important;
-      top: 0.45rem !important;
     }
 
     .topbar-main {
@@ -315,37 +287,9 @@
       padding: 1.25rem !important;
     }
 
-    /* Block shell action buttons */
-    .block-actions {
-      gap: 0.25rem;
-    }
-
-    .block-actions .icon-button {
-      height: 1.8rem;
-      width: 1.8rem;
-    }
-
-    /* Compact BlockShell header */
-    .block-shell > div:first-of-type {
-      margin-bottom: 0.5rem !important;
-    }
-
     .task-block-header {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .task-block-actions {
-      grid-column: 1 / -1;
-      padding-left: 2rem;
-    }
-
-    /* Hide reordering arrows in all block cards on mobile to reduce clutter */
-    .block-actions > button:nth-child(1),
-    .block-actions > button:nth-child(2),
-    .task-block-actions > button:nth-child(1),
-    .task-block-actions > button:nth-child(2) {
-      display: none !important;
     }
 
     /* Keep task block controls on a single scrollable row instead of wrapping */
@@ -388,7 +332,7 @@
     }
 
     /* Compact Checklist block items */
-    .block-type-checklist div[class*="border-[3px]"] {
+    .block-type-checklist .checklist-item-row {
       border-width: 1.5px !important;
       padding: 0.375rem 0.5rem !important;
       gap: 0.5rem !important;
@@ -405,8 +349,8 @@
       font-size: 0.75rem !important;
     }
 
-    /* Downscale Title block heading input text sizes */
-    .block-type-title input {
+    /* Downscale Title block heading textarea text sizes */
+    .block-type-title textarea {
       font-size: 1.5rem !important;
     }
 
@@ -422,23 +366,6 @@
       padding-left: 0.75rem !important;
       padding-right: 0 !important;
       padding-top: 0.5rem !important;
-    }
-
-    /* Make block action icons smaller and tighter */
-    .block-actions, .task-block-actions {
-      gap: 0.2rem !important;
-    }
-
-    .block-actions button, .task-block-actions button {
-      height: 1.75rem !important;
-      width: 1.75rem !important;
-      min-height: 0 !important;
-      padding: 0 !important;
-    }
-
-    .block-actions button svg, .task-block-actions button svg {
-      width: 12px !important;
-      height: 12px !important;
     }
 
     /* Make selects, buttons, and date inputs inside block controls smaller on mobile */
@@ -471,24 +398,24 @@
     }
 
     /* TaskListView card grid restructuring for mobile screen */
-    article[class*="grid-cols-[auto_1fr_auto_auto]"] {
+    .task-list-card {
       grid-template-columns: auto 1fr !important;
       grid-template-rows: auto auto !important;
       gap: 0.25rem 0.5rem !important;
       padding: 0.75rem !important;
     }
-    article[class*="grid-cols-[auto_1fr_auto_auto]"] > :nth-child(1) { /* Checkbox */
+    .task-list-card > :nth-child(1) { /* Checkbox */
       grid-row: span 2 !important;
       align-self: center !important;
     }
-    article[class*="grid-cols-[auto_1fr_auto_auto]"] > :nth-child(2) { /* Title button */
+    .task-list-card > :nth-child(2) { /* Title button */
       grid-column: 2 !important;
       grid-row: 1 !important;
     }
-    article[class*="grid-cols-[auto_1fr_auto_auto]"] > :nth-child(3) { /* Priority Badge */
+    .task-list-card > :nth-child(3) { /* Priority Badge */
       display: none !important;
     }
-    article[class*="grid-cols-[auto_1fr_auto_auto]"] > :nth-child(4) { /* Actions div */
+    .task-list-card > :nth-child(4) { /* Actions div */
       grid-column: 2 !important;
       grid-row: 2 !important;
       justify-self: end !important;

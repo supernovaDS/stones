@@ -1,22 +1,31 @@
 import { ChevronLeft, ChevronRight, Plus, XCircle } from "lucide-react";
 import { clsx } from "clsx";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { formatShortDate, todayIso, toDateInput, toLocalDateString } from "../../utils/date";
-import { shiftMonth, getCalendarDays, priorityDot } from "../../utils/helpers";
+import { getArchivedPageIds, shiftMonth, getCalendarDays, priorityDot } from "../../utils/helpers";
 import { Checkbox } from "../ui";
-import { getVirtualTasksForDate } from "../../utils/recurrence";
+import { getVirtualTasksForDate, indexRecurringBlocks } from "../../utils/recurrence";
 
 export function CalendarView() {
   const {
     blocks,
+    pages,
     openTaskModal,
     setSelectedTask,
     toggleTask,
-    toggleFailTask,
-    setRecurringTasksOpen,
-    setEditingRepeatedTaskId
-  } = useAppStore();
+    toggleFailTask
+  } = useAppStore(
+    useShallow((state) => ({
+      blocks: state.blocks,
+      pages: state.pages,
+      openTaskModal: state.openTaskModal,
+      setSelectedTask: state.setSelectedTask,
+      toggleTask: state.toggleTask,
+      toggleFailTask: state.toggleFailTask
+    }))
+  );
   const [cursor, setCursor] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(todayIso());
   const [taskPage, setTaskPage] = useState(0);
@@ -27,12 +36,20 @@ export function CalendarView() {
     [cursor]
   );
 
-  // Compute and group tasks by day
-  const { allCalendarTasks, tasksByDay } = useMemo(() => {
-    const tasks = blocks.filter((block) => block.type === "task");
+  const preIndexed = useMemo(() => indexRecurringBlocks(blocks), [blocks]);
+
+  // Compute and group tasks by day (excluding archived tasks and archived pages)
+  const tasksByDay = useMemo(() => {
+    const archivedPageIds = getArchivedPageIds(pages);
+    const tasks = blocks.filter(
+      (block) =>
+        block.type === "task" &&
+        !block.metadata?.archived &&
+        !archivedPageIds.has(block.pageId)
+    );
     const virtualTasks = days.flatMap((day) => {
       const key = toLocalDateString(day);
-      return getVirtualTasksForDate(key, blocks);
+      return getVirtualTasksForDate(key, blocks, preIndexed);
     });
     const all = [...tasks, ...virtualTasks];
     const map = new Map();
@@ -43,8 +60,8 @@ export function CalendarView() {
         map.get(dateKey).push(t);
       }
     }
-    return { allCalendarTasks: all, tasksByDay: map };
-  }, [blocks, days]);
+    return map;
+  }, [blocks, pages, days, preIndexed]);
 
   const selectedTasks = useMemo(
     () => tasksByDay.get(selectedDay) || [],
@@ -53,7 +70,15 @@ export function CalendarView() {
 
   const PAGE_SIZE = 4;
   const totalPages = Math.ceil(selectedTasks.length / PAGE_SIZE);
+
+  useEffect(() => {
+    if (taskPage >= totalPages && totalPages > 0) {
+      setTaskPage(totalPages - 1);
+    }
+  }, [taskPage, totalPages]);
+
   const paginatedTasks = selectedTasks.slice(taskPage * PAGE_SIZE, (taskPage + 1) * PAGE_SIZE);
+  const today = todayIso();
 
   return (
     <div className="bento-grid">
@@ -68,8 +93,8 @@ export function CalendarView() {
           const key = toLocalDateString(day);
           const dayTasks = tasksByDay.get(key) || [];
           const inMonth = day.getMonth() === cursor.getMonth();
-          const isToday = key === todayIso();
-          const isPast = key < todayIso();
+          const isToday = key === today;
+          const isPast = key < today;
           return (
             <button className={clsx(
               "calendar-cell min-h-24 rounded-lg border-[3px] border-black p-2 text-left font-black shadow-[3px_3px_0_#111] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#111] dark:border-[#1e232a] dark:shadow-[2px_2px_0_#000] dark:hover:shadow-[3px_3px_0_#000] max-sm:min-h-16",
@@ -150,45 +175,26 @@ export function CalendarView() {
                           checked={isCompleted} 
                           onChange={() => void toggleTask(task.id)} 
                         />
-                        {task.isVirtual ? (
-                          <div className="min-w-0 flex-1 text-left select-none">
-                            <span 
-                              className={clsx(
-                                "block truncate font-black text-sm text-black dark:text-[#c8c3ba]",
-                                isCompleted && "text-stone-400 line-through dark:text-[#5a5650]",
-                                isFailed && "text-red-500 line-through dark:text-red-400"
-                              )}
-                            >
-                              {task.content.title || "Untitled task"}
-                              {" (Repeating)"}
-                            </span>
-                            <span className="text-xs text-stone-500 dark:text-[#7a7670] capitalize">
-                              {task.metadata.priority ?? "medium"} Priority
-                            </span>
-                          </div>
-                        ) : (
-                          <button 
-                            className="min-w-0 flex-1 text-left" 
-                            onClick={() => {
-                              setSelectedTask(task.id);
-                            }} 
-                            data-prevent-outside-close="true"
-                            type="button"
+                        <button 
+                          className="min-w-0 flex-1 text-left" 
+                          onClick={() => setSelectedTask(task.id)} 
+                          data-prevent-outside-close="true"
+                          type="button"
+                        >
+                          <span 
+                            className={clsx(
+                              "block truncate font-black text-sm text-black dark:text-[#c8c3ba]",
+                              isCompleted && "text-stone-400 line-through dark:text-[#5a5650]",
+                              isFailed && "text-red-500 line-through dark:text-red-400"
+                            )}
                           >
-                            <span 
-                              className={clsx(
-                                "block truncate font-black text-sm text-black dark:text-[#c8c3ba]",
-                                isCompleted && "text-stone-400 line-through dark:text-[#5a5650]",
-                                isFailed && "text-red-500 line-through dark:text-red-400"
-                              )}
-                            >
-                              {task.content.title || "Untitled task"}
-                            </span>
-                            <span className="text-xs text-stone-500 dark:text-[#7a7670] capitalize">
-                              {task.metadata.priority ?? "medium"} Priority
-                            </span>
-                          </button>
-                        )}
+                            {task.content.title || "Untitled task"}
+                            {task.isVirtual ? " (Repeating)" : ""}
+                          </span>
+                          <span className="text-xs text-stone-500 dark:text-[#7a7670] capitalize">
+                            {task.metadata.priority ?? "medium"} Priority
+                          </span>
+                        </button>
                       </div>
                       <div className="flex flex-shrink-0 items-center gap-1">
                         {(!isCompleted || isFailed) && (

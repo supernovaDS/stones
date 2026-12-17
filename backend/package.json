@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "build": "node --check src/server.js",
+    "build": "npm run check",
     "start": "node src/server.js",
-    "check": "node --check src/server.js"
+    "check": "node -e \"const fs=require('fs'),cp=require('child_process'),p=require('path');for(const f of fs.readdirSync('src',{recursive:true}))if(f.endsWith('.js'))cp.execFileSync(process.execPath,['--check',p.join('src',f)],{stdio:'inherit'})\"",
+    "test": "node --test"
   },
   "dependencies": {
     "cors": "^2.8.5",

@@ -1,1084 +1,1298 @@
 import { db } from "../../db/schema";
-import { deleteTaskImage, uploadTaskImage } from "../../services/imageUploadService";
-import { enqueueMutation } from "../../sync/syncQueue";
-import { nextRecurringDate, todayIso } from "../../utils/date";
-import { getVirtualTasksForDate } from "../../utils/recurrence";
+import { enqueueMutations } from "../../sync/syncQueue";
+import { todayIso } from "../../utils/date";
+import { deterministicRepeatId, getVirtualTasksForDate } from "../../utils/recurrence";
 import {
   addBlock,
+  buildRecurringInstanceBlock,
+  capRecentlyDeleted,
   createId,
   fileToDataUrl,
   makeDeletedItem,
-  makeNextRecurringTask,
-  normalizeBlock,
   nowIso,
   parseVirtualTaskId,
+  pruneClipboardIds,
   pushUndoSnapshot,
-  sortBlocks,
-  upsertRecurringInstance
+  sortBlocks
 } from "../storeHelpers";
 
-export const createBlockSlice = (set, get) => ({
-  blocks: [],
+const BLOCK_WRITE_DEBOUNCE_MS = 300;
+const pendingBlockTimers = new Map();
+const pendingBlockPayloads = new Map();
+const blockWriteChains = new Map();
+let blockWriteEpoch = 0;
 
-  addTitleBlock: async (pageId = get().activePageId) =>
-    addBlock(get, set, pageId, "title", { text: "" }),
+function stripUndefinedKeys(obj) {
+  const result = {};
+  for (const [key, value] of Object.entries(obj || {})) {
+    if (value !== undefined) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
 
-  addNoteBlock: async (pageId = get().activePageId) =>
-    addBlock(get, set, pageId, "note", { text: "" }),
+function enqueueSerializedBlockWrite(blockId, blockSnapshot) {
+  const writeEpoch = blockWriteEpoch;
+  const prev = blockWriteChains.get(blockId) || Promise.resolve();
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      if (writeEpoch !== blockWriteEpoch) return;
+      await db.blocks.put(blockSnapshot);
+      if (writeEpoch !== blockWriteEpoch) return;
+      await enqueueMutations([
+        { entity: "block", entityId: blockSnapshot.id, operation: "upsert", payload: blockSnapshot }
+      ]);
+    });
 
-  addTaskBlock: async (taskData) => {
-    const pageId = taskData.pageId || get().activePageId;
-    if (!pageId) return;
-    return addBlock(
+  blockWriteChains.set(blockId, next);
+  next.finally(() => {
+    if (blockWriteChains.get(blockId) === next) {
+      blockWriteChains.delete(blockId);
+    }
+  });
+  return next;
+}
+
+function scheduleBlockWrite(blockId, blockSnapshot) {
+  pendingBlockPayloads.set(blockId, blockSnapshot);
+  const existingTimer = pendingBlockTimers.get(blockId);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
+  }
+  const timer = setTimeout(() => {
+    pendingBlockTimers.delete(blockId);
+    const payload = pendingBlockPayloads.get(blockId);
+    pendingBlockPayloads.delete(blockId);
+    if (payload) {
+      void enqueueSerializedBlockWrite(blockId, payload);
+    }
+  }, BLOCK_WRITE_DEBOUNCE_MS);
+  pendingBlockTimers.set(blockId, timer);
+}
+
+async function persistBlockNow(blockId, blockSnapshot) {
+  const existingTimer = pendingBlockTimers.get(blockId);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
+    pendingBlockTimers.delete(blockId);
+  }
+  pendingBlockPayloads.delete(blockId);
+  await enqueueSerializedBlockWrite(blockId, blockSnapshot);
+}
+
+async function discardPendingBlockWrite(blockId) {
+  const existingTimer = pendingBlockTimers.get(blockId);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
+    pendingBlockTimers.delete(blockId);
+  }
+  pendingBlockPayloads.delete(blockId);
+  const activeChain = blockWriteChains.get(blockId);
+  if (activeChain) {
+    await activeChain.catch(() => {});
+  }
+}
+
+export function clearPendingBlockWrites() {
+  blockWriteEpoch += 1;
+  for (const timer of pendingBlockTimers.values()) {
+    clearTimeout(timer);
+  }
+  pendingBlockTimers.clear();
+  pendingBlockPayloads.clear();
+  const activeChains = [...blockWriteChains.values()];
+  if (activeChains.length === 0) return Promise.resolve();
+  return Promise.all(activeChains.map((p) => p.catch(() => {})));
+}
+
+function isTaskBlockedByDependencies(task, blocks) {
+  const dependencies = task?.content?.dependencyIds ?? [];
+  if (dependencies.length === 0) return false;
+  const blockById = new Map(blocks.map((b) => [b.id, b]));
+  return dependencies.some((depId) => {
+    const dep = blockById.get(depId);
+    return dep?.type === "task" && !dep.metadata?.completed;
+  });
+}
+
+function wouldCreateDependencyCycle(taskId, dependencyIds, blocks) {
+  if (!Array.isArray(dependencyIds) || dependencyIds.length === 0) return false;
+  if (dependencyIds.includes(taskId)) return true;
+
+  const depsByTaskId = new Map();
+  for (const b of blocks) {
+    if (b?.type === "task" && b.id !== taskId) {
+      depsByTaskId.set(b.id, b.content?.dependencyIds ?? []);
+    }
+  }
+
+  const visited = new Set();
+  const queue = [...dependencyIds];
+
+  while (queue.length > 0) {
+    const currentId = queue.shift();
+    if (currentId === taskId) return true;
+    if (!currentId || visited.has(currentId)) continue;
+    visited.add(currentId);
+
+    const nextDeps = depsByTaskId.get(currentId);
+    if (Array.isArray(nextDeps)) {
+      for (const dep of nextDeps) {
+        if (dep === taskId) return true;
+        if (!visited.has(dep)) queue.push(dep);
+      }
+    }
+  }
+
+  return false;
+}
+
+function findMatchingRepeatRecords(blocks, type, templateId, dateStr) {
+  const detId = deterministicRepeatId(type, templateId, dateStr);
+  const dateField = type === "completed_repeat" ? "completedDate" : "failedDate";
+  return blocks.filter(
+    (b) =>
+      b.type === type &&
+      (b.id === detId || (b.content?.templateId === templateId && b.metadata?.[dateField] === dateStr))
+  );
+}
+
+function buildRepeatStatusBlock(type, templateId, dateStr, timestamp) {
+  const id = deterministicRepeatId(type, templateId, dateStr);
+  if (type === "completed_repeat") {
+    return {
+      id,
+      pageId: "system-recurring",
+      type: "completed_repeat",
+      order: 0,
+      content: { templateId },
+      metadata: {
+        completedDate: dateStr,
+        completedAt: timestamp,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      }
+    };
+  }
+  return {
+    id,
+    pageId: "system-recurring",
+    type: "failed_repeat",
+    order: 0,
+    content: { templateId },
+    metadata: {
+      failedDate: dateStr,
+      failedAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp
+    }
+  };
+}
+
+export const createBlockSlice = (set, get) => {
+  async function toggleRepeatInstanceStatus(templateId, dateStr, targetStatus) {
+    const targetType = targetStatus === "failed" ? "failed_repeat" : "completed_repeat";
+    const otherType = targetStatus === "failed" ? "completed_repeat" : "failed_repeat";
+
+    pushUndoSnapshot(
       get,
       set,
-      pageId,
-      "task",
-      { title: taskData.title, notes: taskData.notes || "", subtasks: [], dependencyIds: [] },
-      { completed: false, priority: taskData.priority || "medium", recurrence: "none", deadline: taskData.deadline },
-      { sourceBlockId: taskData.sourceBlockId }
+      targetStatus === "failed" ? "fail recurring task" : "toggle recurring task"
     );
-  },
 
-  addChecklistBlock: async (pageId = get().activePageId) =>
-    addBlock(get, set, pageId, "checklist", {
-      items: [{ id: createId("item"), text: "Checklist item", completed: false }]
-    }),
+    const blocks = get().blocks;
+    const sameKindRecords = findMatchingRepeatRecords(blocks, targetType, templateId, dateStr);
+    const otherKindRecords = findMatchingRepeatRecords(blocks, otherType, templateId, dateStr);
 
-  addCodeBlock: async (pageId = get().activePageId) =>
-    addBlock(get, set, pageId, "code", {
-      language: "javascript",
-      code: "// Write code here"
-    }),
+    if (sameKindRecords.length > 0) {
+      const removeIds = new Set(sameKindRecords.map((b) => b.id));
+      set((state) => ({
+        error: undefined,
+        blocks: state.blocks.filter((b) => !removeIds.has(b.id))
+      }));
 
-  addLinkBlock: async (pageId = get().activePageId) => {
-    const linkId = createId("link-item");
-    return addBlock(get, set, pageId, "link", {
-      title: "Useful link",
-      url: "https://example.com",
-      links: [{ id: linkId, title: "Useful link", url: "https://example.com" }]
-    });
-  },
-
-  addImageBlock: async (file, pageId = get().activePageId) => {
-    if (!file || !pageId) return;
-    const dataUrl = await fileToDataUrl(file);
-    await addBlock(get, set, pageId, "image", {
-      name: file.name,
-      dataUrl,
-      caption: ""
-    });
-  },
-
-  updateBlockContent: async (blockId, patch) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block) return;
-
-    pushUndoSnapshot(get, set, `edit ${block.type}`);
-    const updatedAt = nowIso();
-    const updatedBlock = {
-      ...block,
-      content: { ...block.content, ...patch },
-      metadata: { ...block.metadata, updatedAt }
-    };
-    set((state) => ({
-      blocks: state.blocks.map((item) =>
-        item.id === blockId ? updatedBlock : item
-      )
-    }));
-    await db.blocks.put(updatedBlock);
-    await enqueueMutation("block", updatedBlock.id, "upsert", updatedBlock);
-  },
-
-  updateNote: async (blockId, text) => get().updateBlockContent(blockId, { text }),
-
-  updateTask: async (blockId, patch) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block || block.type !== "task") return;
-
-    pushUndoSnapshot(get, set, "edit task");
-    const updatedAt = nowIso();
-    const contentPatch = {};
-    for (const key of ["title", "notes", "subtasks", "dependencyIds"]) {
-      if (key in patch) contentPatch[key] = patch[key];
-    }
-    const metadataPatch = {};
-    for (const key of [
-      "priority",
-      "recurrence",
-      "deadline",
-      "endDate",
-      "scheduledDate",
-      "scheduledStart",
-      "scheduledEnd",
-      "reminderAt",
-      "customRecurrenceInterval"
-    ]) {
-      if (key in patch) {
-        metadataPatch[key] = patch[key] || undefined;
-      }
-    }
-    if ("customRecurrenceInterval" in metadataPatch) {
-      metadataPatch.customRecurrenceInterval = Math.max(
-        1,
-        Number(metadataPatch.customRecurrenceInterval ?? 1)
+      await db.blocks.bulkDelete([...removeIds]);
+      await enqueueMutations(
+        sameKindRecords.map((rec) => ({
+          entity: "block",
+          entityId: rec.id,
+          operation: "delete",
+          payload: rec
+        }))
       );
-    }
-    if ("recurrence" in metadataPatch) {
-      metadataPatch.recurrence = metadataPatch.recurrence || "none";
+      return;
     }
 
-    const updatedBlock = {
-      ...block,
-      content: { ...block.content, ...contentPatch },
-      metadata: {
-        ...block.metadata,
-        ...metadataPatch,
-        updatedAt
-      }
-    };
+    const updatedAt = nowIso();
+    const newRecord = buildRepeatStatusBlock(targetType, templateId, dateStr, updatedAt);
+    const deleteIds = otherKindRecords.map((b) => b.id);
+    const removeSet = new Set([...deleteIds, newRecord.id]);
 
     set((state) => ({
-      blocks: sortBlocks(
-        state.blocks.map((item) =>
-          item.id === blockId ? updatedBlock : item
-        )
-      )
+      error: undefined,
+      blocks: sortBlocks([
+        ...state.blocks.filter((b) => !removeSet.has(b.id)),
+        newRecord
+      ])
     }));
-    await db.blocks.put(updatedBlock);
-    await enqueueMutation("block", updatedBlock.id, "upsert", updatedBlock);
-  },
 
-  addSubtask: async (taskId) => {
-    let task;
-    const { isVirtual, templateId, dateStr } = parseVirtualTaskId(taskId);
-
-    if (isVirtual) {
-      const virtualTasks = getVirtualTasksForDate(dateStr, get().blocks);
-      task = virtualTasks.find((t) => t.id === taskId);
-    } else {
-      task = get().blocks.find((block) => block.id === taskId);
-    }
-    
-    if (!task || task.type !== "task") return;
-    
-    const nextSubtasks = [
-      ...(task.content.subtasks ?? []),
-      { id: createId("subtask"), text: "New subtask", completed: false }
-    ];
-
-    if (isVirtual) {
-      await upsertRecurringInstance(templateId, dateStr, nextSubtasks, get, set);
-    } else {
-      await get().updateTask(taskId, {
-        subtasks: nextSubtasks
-      });
-    }
-  },
-
-  updateSubtask: async (taskId, subtaskId, patch) => {
-    let task;
-    const { isVirtual, templateId, dateStr } = parseVirtualTaskId(taskId);
-    if (isVirtual) {
-      const virtualTasks = getVirtualTasksForDate(dateStr, get().blocks);
-      task = virtualTasks.find(t => t.id === taskId);
-    } else {
-      task = get().blocks.find((block) => block.id === taskId);
-    }
-    
-    if (!task || task.type !== "task") return;
-    
-    const nextSubtasks = (task.content.subtasks ?? []).map((subtask) =>
-      subtask.id === subtaskId ? { ...subtask, ...patch } : subtask
-    );
-
-    if (isVirtual) {
-      await upsertRecurringInstance(templateId, dateStr, nextSubtasks, get, set);
-
-      const hasIncompleteSubtasks = nextSubtasks.some((s) => !s.completed);
-      if (hasIncompleteSubtasks && task.metadata.completed) {
-        await get().toggleTask(taskId);
-      } else if (!hasIncompleteSubtasks && !task.metadata.completed && nextSubtasks.length > 0) {
-        await get().toggleTask(taskId);
+    await db.transaction("rw", db.blocks, async () => {
+      if (deleteIds.length > 0) {
+        await db.blocks.bulkDelete(deleteIds);
       }
-    } else {
-      await get().updateTask(taskId, {
-        subtasks: nextSubtasks
-      });
-
-      const hasIncompleteSubtasks = nextSubtasks.some((s) => !s.completed);
-      if (hasIncompleteSubtasks && task.metadata.completed) {
-        await get().toggleTask(taskId);
-      } else if (!hasIncompleteSubtasks && !task.metadata.completed && nextSubtasks.length > 0) {
-        await get().toggleTask(taskId);
-      }
-    }
-  },
-
-  deleteSubtask: async (taskId, subtaskId) => {
-    let task;
-    const { isVirtual, templateId, dateStr } = parseVirtualTaskId(taskId);
-    if (isVirtual) {
-      const virtualTasks = getVirtualTasksForDate(dateStr, get().blocks);
-      task = virtualTasks.find(t => t.id === taskId);
-    } else {
-      task = get().blocks.find((block) => block.id === taskId);
-    }
-    
-    if (!task || task.type !== "task") return;
-    
-    const nextSubtasks = (task.content.subtasks ?? []).filter(
-      (subtask) => subtask.id !== subtaskId
-    );
-
-    if (isVirtual) {
-      await upsertRecurringInstance(templateId, dateStr, nextSubtasks, get, set);
-    } else {
-      await get().updateTask(taskId, {
-        subtasks: nextSubtasks
-      });
-    }
-  },
-
-  setTaskDependencies: async (taskId, dependencyIds) =>
-    get().updateTask(taskId, { dependencyIds }),
-
-  toggleTask: async (blockId) => {
-    const { isVirtual, templateId, dateStr } = parseVirtualTaskId(blockId);
-    if (isVirtual) {
-      await get().toggleRepeatedTaskInstance(templateId, dateStr);
-      return;
-    }
-    const updatedAt = nowIso();
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block || block.type !== "task") return;
-    if (block.metadata.failed) {
-      get().setError("Cannot complete a failed task. Unfail it first.");
-      return;
-    }
-
-    const dependencies = block.content.dependencyIds ?? [];
-    const blocked = dependencies.some((dependencyId) => {
-      const dependency = get().blocks.find((item) => item.id === dependencyId);
-      return dependency?.type === "task" && !dependency.metadata.completed;
+      await db.blocks.put(newRecord);
     });
-    if (!block.metadata.completed && blocked) {
-      get().setError("Complete dependent tasks before closing this task.");
-      return;
-    }
 
-    const subtasks = block.content.subtasks ?? [];
-    const hasIncompleteSubtasks = subtasks.some((s) => !s.completed);
-    if (!block.metadata.completed && hasIncompleteSubtasks) {
-      get().setError("Complete all subtasks before closing this task.");
-      return;
-    }
-
-    pushUndoSnapshot(get, set, "toggle task");
-    const completed = !block.metadata.completed;
-    const updatedBlock = {
-      ...block,
-      metadata: {
-        ...block.metadata,
-        completed,
-        completedAt: completed ? updatedAt : undefined,
-        updatedAt
+    await enqueueMutations([
+      ...otherKindRecords.map((rec) => ({
+        entity: "block",
+        entityId: rec.id,
+        operation: "delete",
+        payload: rec
+      })),
+      {
+        entity: "block",
+        entityId: newRecord.id,
+        operation: "upsert",
+        payload: newRecord
       }
-    };
-    let nextTask = undefined;
-    if (completed) {
-      const recurrence = block.metadata.recurrence ?? "none";
-      if (recurrence !== "none") {
-        const nextDeadline = nextRecurringDate(
-          block.metadata.deadline,
-          recurrence,
-          block.metadata.customRecurrenceInterval
-        );
-        const endDate = block.metadata.endDate;
-        const isAfterEnd = endDate && nextDeadline && nextDeadline.slice(0, 10) > endDate.slice(0, 10);
-        
-        const alreadyExists = nextDeadline && get().blocks.some(
-          (b) =>
-            b.type === "task" &&
-            b.id !== blockId &&
-            b.pageId === block.pageId &&
-            b.content.title === block.content.title &&
-            b.metadata.recurrence === recurrence &&
-            !b.metadata.completed &&
-            b.metadata.deadline === nextDeadline
-        );
-        if (!alreadyExists && !isAfterEnd) {
-          nextTask = makeNextRecurringTask(block, updatedAt, get);
+    ]);
+  }
+
+  async function mutateTaskSubtasks(
+    taskId,
+    mutatorFn,
+    { undoLabel = "edit subtask", autoToggleParent = false, immediate = true } = {}
+  ) {
+    const { isVirtual, templateId, dateStr } = parseVirtualTaskId(taskId);
+    const currentBlocks = get().blocks;
+
+    if (isVirtual) {
+      const virtualTasks = getVirtualTasksForDate(dateStr, currentBlocks);
+      const vTask = virtualTasks.find((t) => t.id === taskId);
+      if (!vTask || vTask.type !== "task") return;
+
+      const nextSubtasks = mutatorFn(vTask.content.subtasks ?? [], vTask);
+      pushUndoSnapshot(get, set, undoLabel);
+
+      const updatedAt = nowIso();
+      const instanceId = `instance_${templateId}_${dateStr}`;
+      const existingInstance = currentBlocks.find((b) => b.id === instanceId);
+      const nextInstance = buildRecurringInstanceBlock(
+        templateId,
+        dateStr,
+        nextSubtasks,
+        existingInstance
+      );
+
+      let toDelete = [];
+      let toPut = [nextInstance];
+
+      if (autoToggleParent) {
+        const hasIncompleteSubtasks = nextSubtasks.some((s) => !s.completed);
+        if (hasIncompleteSubtasks && vTask.metadata.completed) {
+          toDelete = findMatchingRepeatRecords(
+            currentBlocks,
+            "completed_repeat",
+            templateId,
+            dateStr
+          );
+        } else if (
+          !hasIncompleteSubtasks &&
+          !vTask.metadata.completed &&
+          nextSubtasks.length > 0 &&
+          !vTask.metadata.failed
+        ) {
+          toDelete = findMatchingRepeatRecords(
+            currentBlocks,
+            "failed_repeat",
+            templateId,
+            dateStr
+          );
+          toPut.push(buildRepeatStatusBlock("completed_repeat", templateId, dateStr, updatedAt));
+        }
+      }
+
+      const deleteIdSet = new Set(toDelete.map((b) => b.id));
+      const putIdSet = new Set(toPut.map((b) => b.id));
+
+      set((state) => ({
+        error: undefined,
+        blocks: sortBlocks([
+          ...state.blocks.filter((b) => !deleteIdSet.has(b.id) && !putIdSet.has(b.id)),
+          ...toPut
+        ])
+      }));
+
+      await db.transaction("rw", db.blocks, async () => {
+        if (toDelete.length > 0) {
+          await db.blocks.bulkDelete(toDelete.map((b) => b.id));
+        }
+        await db.blocks.bulkPut(toPut);
+      });
+
+      await enqueueMutations([
+        ...toDelete.map((rec) => ({
+          entity: "block",
+          entityId: rec.id,
+          operation: "delete",
+          payload: rec
+        })),
+        ...toPut.map((rec) => ({
+          entity: "block",
+          entityId: rec.id,
+          operation: "upsert",
+          payload: rec
+        }))
+      ]);
+      return;
+    }
+
+    const block = currentBlocks.find((item) => item.id === taskId);
+    if (!block || block.type !== "task") return;
+
+    const nextSubtasks = mutatorFn(block.content.subtasks ?? [], block);
+    const updatedAt = nowIso();
+    let nextCompleted = Boolean(block.metadata.completed);
+    let nextCompletedAt = block.metadata.completedAt;
+    let blockedError = null;
+
+    if (autoToggleParent) {
+      const hasIncompleteSubtasks = nextSubtasks.some((s) => !s.completed);
+      if (hasIncompleteSubtasks && block.metadata.completed) {
+        nextCompleted = false;
+        nextCompletedAt = undefined;
+      } else if (
+        !hasIncompleteSubtasks &&
+        !block.metadata.completed &&
+        nextSubtasks.length > 0 &&
+        !block.metadata.failed
+      ) {
+        if (isTaskBlockedByDependencies(block, currentBlocks)) {
+          blockedError = "Complete dependent tasks before closing this task.";
+        } else {
+          nextCompleted = true;
+          nextCompletedAt = updatedAt;
         }
       }
     }
 
-    await db.transaction("rw", db.blocks, async () => {
-      await db.blocks.put(updatedBlock);
-      if (nextTask) await db.blocks.add(nextTask);
-    });
-    await enqueueMutation("block", updatedBlock.id, "upsert", updatedBlock);
-    if (nextTask) await enqueueMutation("block", nextTask.id, "upsert", nextTask);
-    set((state) => ({
-      error: undefined,
-      blocks: sortBlocks(
-        state.blocks
-          .map((item) => (item.id === blockId ? updatedBlock : item))
-          .concat(nextTask ? [nextTask] : [])
-      )
-    }));
-  },
+    pushUndoSnapshot(get, set, undoLabel);
 
-  toggleFailTask: async (blockId) => {
-    const { isVirtual, templateId, dateStr } = parseVirtualTaskId(blockId);
-    if (isVirtual) {
-      await get().toggleRepeatedTaskInstanceFail(templateId, dateStr);
-      return;
-    }
-    const updatedAt = nowIso();
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block || block.type !== "task") return;
-
-    if (block.metadata.completed && !block.metadata.failed) {
-      get().setError("Cannot fail a completed task. Incomplete it first.");
-      return;
-    }
-
-    pushUndoSnapshot(get, set, "fail task");
-    const failed = !block.metadata.failed;
     const updatedBlock = {
       ...block,
-      metadata: {
+      content: {
+        ...block.content,
+        subtasks: nextSubtasks
+      },
+      metadata: stripUndefinedKeys({
         ...block.metadata,
-        failed,
-        completed: false,
-        completedAt: undefined,
+        completed: nextCompleted,
+        completedAt: nextCompletedAt,
         updatedAt
-      }
+      })
     };
 
-    await db.blocks.put(updatedBlock);
-    await enqueueMutation("block", updatedBlock.id, "upsert", updatedBlock);
     set((state) => ({
-      error: undefined,
-      blocks: sortBlocks(
-        state.blocks.map((item) => (item.id === blockId ? updatedBlock : item))
-      )
-    }));
-  },
-
-  moveBlock: async (blockId, direction) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block) return;
-
-    const isArchived = Boolean(block.metadata?.archived);
-    const allPageBlocks = get()
-      .blocks.filter((item) => item.pageId === block.pageId)
-      .sort((a, b) => a.order - b.order);
-
-    const targetGroup = allPageBlocks.filter(
-      (item) => Boolean(item.metadata?.archived) === isArchived
-    );
-    const otherGroup = allPageBlocks.filter(
-      (item) => Boolean(item.metadata?.archived) !== isArchived
-    );
-
-    const index = targetGroup.findIndex((item) => item.id === blockId);
-    if (index === -1) return;
-
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= targetGroup.length) return;
-
-    pushUndoSnapshot(get, set, "move block");
-
-    const reorderedGroup = [...targetGroup];
-    const [moved] = reorderedGroup.splice(index, 1);
-    reorderedGroup.splice(targetIndex, 0, moved);
-
-    const combined = isArchived
-      ? [...otherGroup, ...reorderedGroup]
-      : [...reorderedGroup, ...otherGroup];
-
-    const updatedAt = nowIso();
-    const updatedBlocks = combined.map((b, idx) => ({
-      ...b,
-      order: idx + 1,
-      metadata: { ...b.metadata, updatedAt }
+      ...(blockedError ? {} : { error: undefined }),
+      blocks: state.blocks.map((item) => (item.id === taskId ? updatedBlock : item))
     }));
 
-    await db.transaction("rw", db.blocks, async () => {
-      for (const b of updatedBlocks) {
-        await db.blocks.put(b);
-      }
-    });
-
-    for (const b of updatedBlocks) {
-      await enqueueMutation("block", b.id, "upsert", b);
+    if (blockedError) {
+      get().setError(blockedError);
     }
 
-    set((state) => {
-      const updatedMap = new Map(updatedBlocks.map((b) => [b.id, b]));
-      return {
-        blocks: sortBlocks(state.blocks.map((b) => updatedMap.get(b.id) || b))
+    if (immediate) {
+      await persistBlockNow(taskId, updatedBlock);
+    } else {
+      scheduleBlockWrite(taskId, updatedBlock);
+    }
+  }
+
+  return {
+    blocks: [],
+
+    cancelPendingBlockWrites: () => clearPendingBlockWrites(),
+
+    flushPendingBlockWrites: async (blockId) => {
+      if (blockId) {
+        const timer = pendingBlockTimers.get(blockId);
+        if (timer) {
+          clearTimeout(timer);
+          pendingBlockTimers.delete(blockId);
+        }
+        const payload = pendingBlockPayloads.get(blockId);
+        pendingBlockPayloads.delete(blockId);
+        if (payload) {
+          await enqueueSerializedBlockWrite(blockId, payload);
+        } else if (blockWriteChains.has(blockId)) {
+          await blockWriteChains.get(blockId).catch(() => {});
+        }
+        return;
+      }
+
+      const entries = [...pendingBlockPayloads.entries()];
+      for (const [id, timer] of pendingBlockTimers.entries()) {
+        clearTimeout(timer);
+        pendingBlockTimers.delete(id);
+      }
+      pendingBlockPayloads.clear();
+
+      for (const [id, payload] of entries) {
+        void enqueueSerializedBlockWrite(id, payload);
+      }
+
+      const chains = [...blockWriteChains.values()];
+      if (chains.length > 0) {
+        await Promise.all(chains.map((p) => p.catch(() => {})));
+      }
+    },
+
+    addTitleBlock: async (pageId = get().activePageId) =>
+      addBlock(get, set, pageId, "title", { text: "" }),
+
+    addNoteBlock: async (pageId = get().activePageId) =>
+      addBlock(get, set, pageId, "note", { text: "" }),
+
+    addTaskBlock: async (taskData) => {
+      const pageId = taskData.pageId || get().activePageId;
+      if (!pageId) return;
+      return addBlock(
+        get,
+        set,
+        pageId,
+        "task",
+        { title: taskData.title, notes: taskData.notes || "", subtasks: [], dependencyIds: [] },
+        { completed: false, priority: taskData.priority || "medium", deadline: taskData.deadline },
+        { sourceBlockId: taskData.sourceBlockId }
+      );
+    },
+
+    addChecklistBlock: async (pageId = get().activePageId) =>
+      addBlock(get, set, pageId, "checklist", {
+        items: [{ id: createId("item"), text: "Checklist item", completed: false }]
+      }),
+
+    addCodeBlock: async (pageId = get().activePageId) =>
+      addBlock(get, set, pageId, "code", {
+        language: "javascript",
+        code: "// Write code here"
+      }),
+
+    addLinkBlock: async (pageId = get().activePageId) => {
+      const linkId = createId("link-item");
+      return addBlock(get, set, pageId, "link", {
+        title: "Useful link",
+        url: "https://example.com",
+        links: [{ id: linkId, title: "Useful link", url: "https://example.com" }]
+      });
+    },
+
+    addImageBlock: async (file, pageId = get().activePageId) => {
+      if (!file || !pageId) return;
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        await addBlock(get, set, pageId, "image", {
+          images: [{ id: createId("img"), name: file.name, dataUrl, caption: "" }]
+        });
+      } catch (err) {
+        get().setError(err.message || "Failed to add image.");
+      }
+    },
+
+    updateBlockContent: async (blockId, patch) => {
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block) return;
+
+      pushUndoSnapshot(get, set, `edit ${block.type}`);
+      const updatedAt = nowIso();
+      const updatedBlock = {
+        ...block,
+        content: stripUndefinedKeys({ ...block.content, ...patch }),
+        metadata: { ...block.metadata, updatedAt }
       };
-    });
-    get().setNotification(`Block moved ${direction}`);
-  },
 
-  toggleArchiveBlock: async (blockId) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block) return;
+      set((state) => ({
+        blocks: state.blocks.map((item) =>
+          item.id === blockId ? updatedBlock : item
+        )
+      }));
 
-    const isArchived = !block.metadata?.archived;
-    pushUndoSnapshot(get, set, isArchived ? "archive block" : "unarchive block");
-    const updatedAt = nowIso();
+      scheduleBlockWrite(blockId, updatedBlock);
+    },
 
-    const updatedBlock = {
-      ...block,
-      metadata: {
-        ...block.metadata,
-        archived: isArchived,
-        archivedAt: isArchived ? updatedAt : undefined,
-        updatedAt
+    updateTask: async (blockId, patch) => {
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block || block.type !== "task") return;
+
+      pushUndoSnapshot(get, set, "edit task");
+      const updatedAt = nowIso();
+      const contentPatch = {};
+      for (const key of ["title", "notes", "subtasks", "dependencyIds"]) {
+        if (key in patch) contentPatch[key] = patch[key];
       }
-    };
-
-    await db.blocks.put(updatedBlock);
-    await enqueueMutation("block", updatedBlock.id, "upsert", updatedBlock);
-
-    set((state) => ({
-      blocks: sortBlocks(
-        state.blocks.map((item) => (item.id === blockId ? updatedBlock : item))
-      )
-    }));
-
-    get().setNotification(isArchived ? "Block archived" : "Block unarchived");
-  },
-
-  duplicateBlock: async (blockId) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block) return;
-
-    pushUndoSnapshot(get, set, `duplicate ${block.type}`);
-    const pageBlocks = get()
-      .blocks.filter((item) => item.pageId === block.pageId)
-      .sort((a, b) => a.order - b.order);
-
-    const index = pageBlocks.findIndex((item) => item.id === blockId);
-    const createdAt = nowIso();
-    const newBlock = {
-      ...block,
-      id: createId("block"),
-      order: block.order + 1,
-      metadata: {
-        ...block.metadata,
-        createdAt,
-        updatedAt: createdAt
+      const metadataPatch = {};
+      for (const key of ["priority", "deadline", "reminderAt"]) {
+        if (key in patch) {
+          metadataPatch[key] = patch[key] || undefined;
+        }
       }
-    };
 
-    const reordered = [...pageBlocks];
-    reordered.splice(index + 1, 0, newBlock);
+      const updatedBlock = {
+        ...block,
+        content: { ...block.content, ...contentPatch },
+        metadata: stripUndefinedKeys({
+          ...block.metadata,
+          ...metadataPatch,
+          updatedAt
+        })
+      };
 
-    const updatedBlocks = reordered.map((b, idx) => ({
-      ...b,
-      order: idx + 1,
-      metadata: { ...b.metadata, updatedAt: createdAt }
-    }));
+      set((state) => ({
+        blocks: state.blocks.map((item) =>
+          item.id === blockId ? updatedBlock : item
+        )
+      }));
 
-    await db.transaction("rw", db.blocks, async () => {
-      for (const b of updatedBlocks) {
-        await db.blocks.put(b);
+      scheduleBlockWrite(blockId, updatedBlock);
+    },
+
+    addSubtask: async (taskId) =>
+      mutateTaskSubtasks(
+        taskId,
+        (subtasks) => [
+          ...subtasks,
+          { id: createId("subtask"), text: "New subtask", completed: false }
+        ],
+        { undoLabel: "add subtask", immediate: true }
+      ),
+
+    updateSubtask: async (taskId, subtaskId, patch) =>
+      mutateTaskSubtasks(
+        taskId,
+        (subtasks) =>
+          subtasks.map((subtask) =>
+            subtask.id === subtaskId ? { ...subtask, ...patch } : subtask
+          ),
+        {
+          undoLabel: "completed" in patch ? "toggle subtask" : "edit subtask",
+          autoToggleParent: "completed" in patch,
+          immediate: "completed" in patch
+        }
+      ),
+
+    deleteSubtask: async (taskId, subtaskId) =>
+      mutateTaskSubtasks(
+        taskId,
+        (subtasks) => subtasks.filter((subtask) => subtask.id !== subtaskId),
+        { undoLabel: "delete subtask", immediate: true }
+      ),
+
+    setTaskDependencies: async (taskId, dependencyIds) => {
+      const blocks = get().blocks;
+      const block = blocks.find((item) => item.id === taskId);
+      if (!block || block.type !== "task") return false;
+
+      const cleanDeps = [...new Set((dependencyIds || []).filter(Boolean))];
+      if (wouldCreateDependencyCycle(taskId, cleanDeps, blocks)) {
+        get().setError("Cannot create a circular task dependency.");
+        return false;
       }
-    });
 
-    for (const b of updatedBlocks) {
-      await enqueueMutation("block", b.id, "upsert", b);
-    }
+      pushUndoSnapshot(get, set, "edit task dependencies");
+      const updatedAt = nowIso();
+      const updatedBlock = {
+        ...block,
+        content: {
+          ...block.content,
+          dependencyIds: cleanDeps
+        },
+        metadata: {
+          ...block.metadata,
+          updatedAt
+        }
+      };
 
-    set((state) => {
-      const updatedMap = new Map(updatedBlocks.map((b) => [b.id, b]));
-      return {
+      set((state) => ({
+        error: undefined,
+        blocks: state.blocks.map((item) => (item.id === taskId ? updatedBlock : item))
+      }));
+
+      await persistBlockNow(taskId, updatedBlock);
+      return true;
+    },
+
+    toggleTask: async (blockId) => {
+      const { isVirtual, templateId, dateStr } = parseVirtualTaskId(blockId);
+      if (isVirtual) {
+        const virtualTasks = getVirtualTasksForDate(dateStr, get().blocks);
+        const vTask = virtualTasks.find((t) => t.id === blockId);
+        if (vTask) {
+          if (vTask.metadata.failed) {
+            get().setError("Cannot complete a failed task. Unfail it first.");
+            return;
+          }
+          const subtasks = vTask.content.subtasks ?? [];
+          if (!vTask.metadata.completed && subtasks.some((s) => !s.completed)) {
+            get().setError("Complete all subtasks before closing this task.");
+            return;
+          }
+        }
+        await toggleRepeatInstanceStatus(templateId, dateStr, "completed");
+        return;
+      }
+
+      const blocks = get().blocks;
+      const block = blocks.find((item) => item.id === blockId);
+      if (!block || block.type !== "task") return;
+      if (block.metadata.failed) {
+        get().setError("Cannot complete a failed task. Unfail it first.");
+        return;
+      }
+
+      if (!block.metadata.completed && isTaskBlockedByDependencies(block, blocks)) {
+        get().setError("Complete dependent tasks before closing this task.");
+        return;
+      }
+
+      const subtasks = block.content.subtasks ?? [];
+      if (!block.metadata.completed && subtasks.some((s) => !s.completed)) {
+        get().setError("Complete all subtasks before closing this task.");
+        return;
+      }
+
+      pushUndoSnapshot(get, set, "toggle task");
+      const updatedAt = nowIso();
+      const completed = !block.metadata.completed;
+      const updatedBlock = {
+        ...block,
+        metadata: stripUndefinedKeys({
+          ...block.metadata,
+          completed,
+          completedAt: completed ? updatedAt : undefined,
+          updatedAt
+        })
+      };
+
+      set((state) => ({
+        error: undefined,
+        blocks: state.blocks.map((item) => (item.id === blockId ? updatedBlock : item))
+      }));
+
+      await persistBlockNow(blockId, updatedBlock);
+    },
+
+    toggleFailTask: async (blockId) => {
+      const { isVirtual, templateId, dateStr } = parseVirtualTaskId(blockId);
+      if (isVirtual) {
+        await toggleRepeatInstanceStatus(templateId, dateStr, "failed");
+        return;
+      }
+
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block || block.type !== "task") return;
+
+      if (block.metadata.completed && !block.metadata.failed) {
+        get().setError("Cannot fail a completed task. Incomplete it first.");
+        return;
+      }
+
+      pushUndoSnapshot(get, set, "fail task");
+      const updatedAt = nowIso();
+      const failed = !block.metadata.failed;
+      const updatedBlock = {
+        ...block,
+        metadata: stripUndefinedKeys({
+          ...block.metadata,
+          failed,
+          completed: false,
+          completedAt: undefined,
+          updatedAt
+        })
+      };
+
+      set((state) => ({
+        error: undefined,
+        blocks: state.blocks.map((item) => (item.id === blockId ? updatedBlock : item))
+      }));
+
+      await persistBlockNow(blockId, updatedBlock);
+    },
+
+    moveBlock: async (blockId, direction) => {
+      await get().flushPendingBlockWrites();
+
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block) return;
+
+      const isArchived = Boolean(block.metadata?.archived);
+      const allPageBlocks = get()
+        .blocks.filter((item) => item.pageId === block.pageId)
+        .sort((a, b) => a.order - b.order);
+
+      const targetGroup = allPageBlocks.filter(
+        (item) => Boolean(item.metadata?.archived) === isArchived
+      );
+      const otherGroup = allPageBlocks.filter(
+        (item) => Boolean(item.metadata?.archived) !== isArchived
+      );
+
+      const index = targetGroup.findIndex((item) => item.id === blockId);
+      if (index === -1) return;
+
+      const targetIndex = direction === "up" ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= targetGroup.length) return;
+
+      pushUndoSnapshot(get, set, "move block");
+
+      const reorderedGroup = [...targetGroup];
+      const [moved] = reorderedGroup.splice(index, 1);
+      reorderedGroup.splice(targetIndex, 0, moved);
+
+      const combined = isArchived
+        ? [...otherGroup, ...reorderedGroup]
+        : [...reorderedGroup, ...otherGroup];
+
+      const updatedAt = nowIso();
+      const updatedBlocks = combined.map((b, idx) => ({
+        ...b,
+        order: idx + 1,
+        metadata: { ...b.metadata, updatedAt }
+      }));
+
+      set((state) => {
+        const updatedMap = new Map(updatedBlocks.map((b) => [b.id, b]));
+        return {
+          blocks: sortBlocks(state.blocks.map((b) => updatedMap.get(b.id) || b))
+        };
+      });
+
+      await db.transaction("rw", db.blocks, async () => {
+        await db.blocks.bulkPut(updatedBlocks);
+      });
+      await enqueueMutations(
+        updatedBlocks.map((b) => ({
+          entity: "block",
+          entityId: b.id,
+          operation: "upsert",
+          payload: b
+        }))
+      );
+
+      get().setNotification(`Block moved ${direction}`);
+    },
+
+    toggleArchiveBlock: async (blockId) => {
+      await get().flushPendingBlockWrites(blockId);
+
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block) return;
+
+      const isArchived = !block.metadata?.archived;
+      pushUndoSnapshot(get, set, isArchived ? "archive block" : "unarchive block");
+      const updatedAt = nowIso();
+
+      const updatedBlock = {
+        ...block,
+        metadata: stripUndefinedKeys({
+          ...block.metadata,
+          archived: isArchived,
+          archivedAt: isArchived ? updatedAt : undefined,
+          updatedAt
+        })
+      };
+
+      set((state) => ({
+        blocks: state.blocks.map((item) => (item.id === blockId ? updatedBlock : item))
+      }));
+
+      await persistBlockNow(blockId, updatedBlock);
+      get().setNotification(isArchived ? "Block archived" : "Block unarchived");
+    },
+
+    duplicateBlock: async (blockId) => {
+      await get().flushPendingBlockWrites();
+
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block) return;
+
+      pushUndoSnapshot(get, set, `duplicate ${block.type}`);
+      const pageBlocks = get()
+        .blocks.filter((item) => item.pageId === block.pageId)
+        .sort((a, b) => a.order - b.order);
+
+      const index = pageBlocks.findIndex((item) => item.id === blockId);
+      const createdAt = nowIso();
+      const clonedContent =
+        typeof structuredClone === "function"
+          ? structuredClone(block.content)
+          : JSON.parse(JSON.stringify(block.content));
+
+      const newBlock = {
+        ...block,
+        id: createId("block"),
+        order: block.order + 1,
+        content: clonedContent,
+        metadata: {
+          ...block.metadata,
+          createdAt,
+          updatedAt: createdAt
+        }
+      };
+
+      const reordered = [...pageBlocks];
+      reordered.splice(index + 1, 0, newBlock);
+
+      const updatedBlocks = reordered.map((b, idx) => ({
+        ...b,
+        order: idx + 1,
+        metadata: { ...b.metadata, updatedAt: createdAt }
+      }));
+
+      set((state) => ({
         blocks: sortBlocks(
           state.blocks
             .filter((b) => b.pageId !== block.pageId)
             .concat(updatedBlocks)
         )
-      };
-    });
+      }));
 
-    get().setNotification("Block duplicated");
-  },
-
-  cutBlock: (blockId) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block) return;
-
-    const currentClipboard = get().clipboard || [];
-    const isCut = currentClipboard.some((b) => b.id === block.id);
-
-    if (isCut) {
-      const nextClipboard = currentClipboard.filter((b) => b.id !== block.id);
-      set({ clipboard: nextClipboard });
-      get().setNotification(
-        `${block.type.charAt(0).toUpperCase() + block.type.slice(1)} removed from clipboard`
+      await db.transaction("rw", db.blocks, async () => {
+        await db.blocks.bulkPut(updatedBlocks);
+      });
+      await enqueueMutations(
+        updatedBlocks.map((b) => ({
+          entity: "block",
+          entityId: b.id,
+          operation: "upsert",
+          payload: b
+        }))
       );
-    } else {
-      const nextClipboard = [...currentClipboard, block];
-      set({ clipboard: nextClipboard });
-      get().setNotification(`${nextClipboard.length} block(s) cut to clipboard`);
-    }
-  },
 
-  pasteBlock: async (targetPageId) => {
-    const clipboard = get().clipboard || [];
-    if (clipboard.length === 0 || !targetPageId) return;
+      get().setNotification("Block duplicated");
+    },
 
-    pushUndoSnapshot(get, set, `paste ${clipboard.length} blocks`);
-    const updatedAt = nowIso();
-    const state = get();
+    cutBlock: (blockId) => {
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block) return;
 
-    let baseOrder = Math.max(
-      0,
-      ...state.blocks
-        .filter((b) => b.pageId === targetPageId)
-        .map((b) => b.order)
-    );
+      const currentClipboard = (get().clipboard || []).filter((id) => typeof id === "string");
+      const isCut = currentClipboard.includes(blockId);
 
-    const movedBlocks = clipboard.map((block, index) => ({
-      ...block,
-      pageId: targetPageId,
-      order: baseOrder + index + 1,
-      metadata: { ...block.metadata, updatedAt }
-    }));
-
-    await db.transaction("rw", db.blocks, async () => {
-      for (const b of movedBlocks) {
-        await db.blocks.put(b);
+      if (isCut) {
+        const nextClipboard = currentClipboard.filter((id) => id !== blockId);
+        set({ clipboard: nextClipboard });
+        get().setNotification(
+          `${block.type.charAt(0).toUpperCase() + block.type.slice(1)} removed from clipboard`
+        );
+      } else {
+        const nextClipboard = [...currentClipboard, blockId];
+        set({ clipboard: nextClipboard });
+        get().setNotification(`${nextClipboard.length} block(s) cut to clipboard`);
       }
-    });
+    },
 
-    for (const b of movedBlocks) {
-      await enqueueMutation("block", b.id, "upsert", b);
-    }
+    pasteBlock: async (targetPageId) => {
+      if (!targetPageId) return;
+      await get().flushPendingBlockWrites();
 
-    set((current) => ({
-      blocks: sortBlocks(
-        current.blocks.map((item) => {
-          const moved = movedBlocks.find((mb) => mb.id === item.id);
-          return moved ? moved : item;
-        })
-      ),
-      clipboard: []
-    }));
-    get().setNotification(`${clipboard.length} block(s) pasted`);
-  },
+      const clipboardIds = (get().clipboard || []).filter((id) => typeof id === "string");
+      if (clipboardIds.length === 0) return;
 
-  clearClipboard: () => set({ clipboard: [] }),
+      const blockMap = new Map(get().blocks.map((b) => [b.id, b]));
+      const liveBlocks = clipboardIds.map((id) => blockMap.get(id)).filter(Boolean);
 
-  reorderBlock: async (pageId, sourceIndex, destinationIndex) => {
-    if (sourceIndex === destinationIndex) return;
-    const pageBlocks = get()
-      .blocks.filter((item) => item.pageId === pageId)
-      .sort((a, b) => a.order - b.order);
-    if (sourceIndex < 0 || sourceIndex >= pageBlocks.length) return;
-    if (destinationIndex < 0 || destinationIndex >= pageBlocks.length) return;
-
-    pushUndoSnapshot(get, set, "reorder block");
-    const reordered = [...pageBlocks];
-    const [moved] = reordered.splice(sourceIndex, 1);
-    reordered.splice(destinationIndex, 0, moved);
-
-    const updatedAt = nowIso();
-    const updatedBlocks = reordered.map((b, idx) => ({
-      ...b,
-      order: idx + 1,
-      metadata: { ...b.metadata, updatedAt }
-    }));
-
-    await db.transaction("rw", db.blocks, async () => {
-      for (const b of updatedBlocks) {
-        await db.blocks.put(b);
+      if (liveBlocks.length === 0) {
+        set({ clipboard: [] });
+        return;
       }
-    });
 
-    for (const b of updatedBlocks) {
-      await enqueueMutation("block", b.id, "upsert", b);
-    }
+      pushUndoSnapshot(get, set, `paste ${liveBlocks.length} blocks`);
+      const updatedAt = nowIso();
+      const state = get();
 
-    set((state) => {
-      const updatedMap = new Map(updatedBlocks.map((b) => [b.id, b]));
-      return {
-        blocks: sortBlocks(state.blocks.map((b) => updatedMap.get(b.id) || b))
-      };
-    });
-  },
-
-  deleteBlock: async (blockId) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block) return;
-
-    pushUndoSnapshot(get, set, `delete ${block.type}`);
-    await db.blocks.delete(blockId);
-    await enqueueMutation("block", blockId, "delete", block);
-
-    if (block.content?.imageUrl) {
-      await deleteTaskImage(block.content.imageUrl);
-    }
-
-    const deletedItem = makeDeletedItem(
-      "block",
-      `Block (${block.type})`,
-      { block },
-      get().view
-    );
-
-    set((state) => ({
-      blocks: state.blocks.filter((item) => item.id !== blockId),
-      selectedTaskId:
-        state.selectedTaskId === blockId ? undefined : state.selectedTaskId,
-      recentlyDeleted: [deletedItem, ...state.recentlyDeleted]
-    }));
-    get().setNotification("Block deleted");
-  },
-
-  convertNoteToTask: async (blockId) => {
-    const block = get().blocks.find((item) => item.id === blockId);
-    if (!block || block.type !== "note") return;
-
-    pushUndoSnapshot(get, set, "convert note to task");
-    const updatedAt = nowIso();
-    const taskBlock = {
-      id: createId("block"),
-      pageId: block.pageId,
-      type: "task",
-      order: block.order + 1,
-      sourceBlockId: block.id,
-      content: {
-        title: block.content.text.slice(0, 80) || "Converted Task",
-        notes: block.content.text,
-        subtasks: [],
-        dependencyIds: []
-      },
-      metadata: {
-        completed: false,
-        priority: "medium",
-        recurrence: "none",
-        createdAt: updatedAt,
-        updatedAt
-      }
-    };
-
-    await db.blocks.add(taskBlock);
-    await enqueueMutation("block", taskBlock.id, "upsert", taskBlock);
-    set((state) => ({ blocks: sortBlocks([...state.blocks, taskBlock]) }));
-    get().setNotification("Converted note to task");
-  },
-
-  convertTextToTask: async (text, pageId = get().activePageId) => {
-    if (!text || !pageId) return;
-    pushUndoSnapshot(get, set, "convert text to task");
-    const createdAt = nowIso();
-    const order =
-      Math.max(
+      const baseOrder = Math.max(
         0,
-        ...get()
-          .blocks.filter((block) => block.pageId === pageId)
-          .map((block) => block.order)
-      ) + 1;
-
-    const taskBlock = {
-      id: createId("block"),
-      pageId,
-      type: "task",
-      order,
-      content: {
-        title: text.slice(0, 100),
-        notes: text.length > 100 ? text : "",
-        subtasks: [],
-        dependencyIds: []
-      },
-      metadata: {
-        completed: false,
-        priority: "medium",
-        recurrence: "none",
-        createdAt,
-        updatedAt: createdAt
-      }
-    };
-
-    await db.blocks.add(taskBlock);
-    await enqueueMutation("block", taskBlock.id, "upsert", taskBlock);
-    set((state) => ({ blocks: sortBlocks([...state.blocks, taskBlock]) }));
-    get().setNotification("Task created from text");
-  },
-
-  quickAddTask: async (rawText) => {
-    if (!rawText || !rawText.trim()) return;
-    const text = rawText.trim();
-    let priority = "medium";
-    if (text.includes("!high")) priority = "high";
-    if (text.includes("!low")) priority = "low";
-
-    const cleanTitle = text.replace(/!high|!medium|!low/g, "").trim();
-
-    await get().addTaskBlock({
-      title: cleanTitle,
-      priority
-    });
-  },
-
-  toggleRepeatedTaskInstance: async (templateId, dateStr) => {
-    pushUndoSnapshot(get, set, "toggle recurring task");
-    const existing = get().blocks.find(
-      (b) => b.type === "completed_repeat" && b.content?.templateId === templateId && b.metadata?.completedDate === dateStr
-    );
-
-    if (existing) {
-      await db.blocks.delete(existing.id);
-      await enqueueMutation("block", existing.id, "delete", existing);
-      set((state) => ({
-        blocks: state.blocks.filter((b) => b.id !== existing.id)
-      }));
-    } else {
-      const failed = get().blocks.find(
-        (b) => b.type === "failed_repeat" && b.content?.templateId === templateId && b.metadata?.failedDate === dateStr
+        ...state.blocks
+          .filter((b) => b.pageId === targetPageId)
+          .map((b) => b.order)
       );
-      if (failed) {
-        await db.blocks.delete(failed.id);
-        await enqueueMutation("block", failed.id, "delete", failed);
-      }
 
+      const movedBlocks = liveBlocks.map((block, index) => ({
+        ...block,
+        pageId: targetPageId,
+        order: baseOrder + index + 1,
+        metadata: { ...block.metadata, updatedAt }
+      }));
+
+      const movedMap = new Map(movedBlocks.map((b) => [b.id, b]));
+      set((current) => ({
+        blocks: sortBlocks(
+          current.blocks.map((item) => movedMap.get(item.id) || item)
+        ),
+        clipboard: []
+      }));
+
+      await db.transaction("rw", db.blocks, async () => {
+        await db.blocks.bulkPut(movedBlocks);
+      });
+      await enqueueMutations(
+        movedBlocks.map((b) => ({
+          entity: "block",
+          entityId: b.id,
+          operation: "upsert",
+          payload: b
+        }))
+      );
+
+      get().setNotification(`${movedBlocks.length} block(s) pasted`);
+    },
+
+    clearClipboard: () => set({ clipboard: [] }),
+
+    deleteBlock: async (blockId) => {
+      await discardPendingBlockWrite(blockId);
+
+      const block = get().blocks.find((item) => item.id === blockId);
+      if (!block) return;
+
+      pushUndoSnapshot(get, set, `delete ${block.type}`);
+
+      const deletedItem = makeDeletedItem(
+        "block",
+        `Block (${block.type})`,
+        { block },
+        get().view
+      );
+      const removedSet = new Set([blockId]);
+
+      set((state) => ({
+        blocks: state.blocks.filter((item) => item.id !== blockId),
+        selectedTaskId:
+          state.selectedTaskId === blockId ? undefined : state.selectedTaskId,
+        clipboard: pruneClipboardIds(state.clipboard, removedSet),
+        recentlyDeleted: capRecentlyDeleted([deletedItem, ...state.recentlyDeleted])
+      }));
+
+      await db.blocks.delete(blockId);
+      await enqueueMutations([
+        { entity: "block", entityId: blockId, operation: "delete", payload: block }
+      ]);
+
+      get().setNotification("Block deleted");
+    },
+
+    toggleRepeatedTaskInstance: (templateId, dateStr) =>
+      toggleRepeatInstanceStatus(templateId, dateStr, "completed"),
+
+    toggleRepeatedTaskInstanceFail: (templateId, dateStr) =>
+      toggleRepeatInstanceStatus(templateId, dateStr, "failed"),
+
+    editRepeatedTaskInstance: async (templateId, patch) => {
+      const template = get().blocks.find(
+        (b) => b.id === templateId && b.type === "recurring_template"
+      );
+      if (!template) return;
+
+      pushUndoSnapshot(get, set, "edit recurring task");
       const updatedAt = nowIso();
-      const completionBlock = {
-        id: createId("completed_repeat"),
-        pageId: "system-recurring",
-        type: "completed_repeat",
-        order: 0,
-        content: { templateId },
-        metadata: {
-          completedDate: dateStr,
-          completedAt: updatedAt,
-          createdAt: updatedAt,
+      const updatedTemplate = {
+        ...template,
+        content: {
+          ...template.content,
+          title: patch.title ?? template.content.title,
+          notes: patch.notes ?? template.content.notes,
+          subtasks: patch.subtasks ?? template.content.subtasks
+        },
+        metadata: stripUndefinedKeys({
+          ...template.metadata,
+          priority: patch.priority ?? template.metadata.priority,
+          recurrence: patch.recurrence ?? template.metadata.recurrence,
+          customInterval:
+            "customInterval" in patch
+              ? patch.customInterval || undefined
+              : template.metadata.customInterval,
+          customUnit:
+            "customUnit" in patch
+              ? patch.customUnit || undefined
+              : template.metadata.customUnit,
+          startDate: patch.startDate ?? template.metadata.startDate,
+          endDate:
+            "endDate" in patch
+              ? patch.endDate || undefined
+              : template.metadata.endDate,
+          deadlineTime:
+            "deadlineTime" in patch
+              ? patch.deadlineTime || undefined
+              : template.metadata.deadlineTime,
           updatedAt
-        }
+        })
       };
 
-      await db.blocks.add(completionBlock);
-      await enqueueMutation("block", completionBlock.id, "upsert", completionBlock);
-
       set((state) => ({
-        blocks: sortBlocks([
-          ...state.blocks.filter((b) => !failed || b.id !== failed.id),
-          completionBlock
-        ])
+        blocks: state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
       }));
-    }
-  },
 
-  toggleRepeatedTaskInstanceFail: async (templateId, dateStr) => {
-    pushUndoSnapshot(get, set, "fail recurring task");
-    const existing = get().blocks.find(
-      (b) => b.type === "failed_repeat" && b.content?.templateId === templateId && b.metadata?.failedDate === dateStr
-    );
-
-    if (existing) {
-      await db.blocks.delete(existing.id);
-      await enqueueMutation("block", existing.id, "delete", existing);
-      set((state) => ({
-        blocks: state.blocks.filter((b) => b.id !== existing.id)
-      }));
-    } else {
-      const completed = get().blocks.find(
-        (b) => b.type === "completed_repeat" && b.content?.templateId === templateId && b.metadata?.completedDate === dateStr
-      );
-      if (completed) {
-        await db.blocks.delete(completed.id);
-        await enqueueMutation("block", completed.id, "delete", completed);
-      }
-
-      const updatedAt = nowIso();
-      const failureBlock = {
-        id: createId("failed_repeat"),
-        pageId: "system-recurring",
-        type: "failed_repeat",
-        order: 0,
-        content: { templateId },
-        metadata: {
-          failedDate: dateStr,
-          failedAt: updatedAt,
-          createdAt: updatedAt,
-          updatedAt
+      await db.blocks.put(updatedTemplate);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: updatedTemplate.id,
+          operation: "upsert",
+          payload: updatedTemplate
         }
-      };
+      ]);
+    },
 
-      await db.blocks.add(failureBlock);
-      await enqueueMutation("block", failureBlock.id, "upsert", failureBlock);
+    pauseRepeatedTask: async (templateId) => {
+      const template = get().blocks.find(
+        (b) => b.id === templateId && b.type === "recurring_template"
+      );
+      if (!template) return;
 
-      set((state) => ({
-        blocks: sortBlocks([
-          ...state.blocks.filter((b) => !completed || b.id !== completed.id),
-          failureBlock
-        ])
-      }));
-    }
-  },
-
-  editRepeatedTaskInstance: async (templateId, patch) => {
-    const template = get().blocks.find((b) => b.id === templateId && b.type === "recurring_template");
-    if (!template) return;
-
-    pushUndoSnapshot(get, set, "edit recurring template");
-    const updatedAt = nowIso();
-
-    const updatedTemplate = {
-      ...template,
-      content: {
-        ...template.content,
-        title: patch.title !== undefined ? patch.title : template.content.title,
-        notes: patch.notes !== undefined ? patch.notes : template.content.notes,
-        subtasks: patch.subtasks !== undefined ? patch.subtasks : template.content.subtasks
-      },
-      metadata: {
-        ...template.metadata,
-        priority: patch.priority !== undefined ? patch.priority : template.metadata.priority,
-        recurrence: patch.recurrence !== undefined ? patch.recurrence : template.metadata.recurrence,
-        customInterval: patch.customInterval !== undefined ? patch.customInterval : template.metadata.customInterval,
-        customUnit: patch.customUnit !== undefined ? patch.customUnit : template.metadata.customUnit,
-        startDate: patch.startDate !== undefined ? patch.startDate : template.metadata.startDate,
-        endDate: patch.endDate !== undefined ? patch.endDate : template.metadata.endDate,
-        deadlineTime: patch.deadlineTime !== undefined ? patch.deadlineTime : template.metadata.deadlineTime,
-        updatedAt
-      }
-    };
-
-    await db.blocks.put(updatedTemplate);
-    await enqueueMutation("block", updatedTemplate.id, "upsert", updatedTemplate);
-
-    set((state) => ({
-      blocks: sortBlocks(
-        state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
-      )
-    }));
-  },
-
-  pauseRepeatedTask: async (templateId) => {
-    const template = get().blocks.find((b) => b.id === templateId && b.type === "recurring_template");
-    if (!template) return;
-
-    pushUndoSnapshot(get, set, "pause recurring task");
-    const updatedAt = nowIso();
-    const updatedTemplate = {
-      ...template,
-      metadata: {
-        ...template.metadata,
-        status: "paused",
-        pausedAt: todayIso(),
-        updatedAt
-      }
-    };
-
-    await db.blocks.put(updatedTemplate);
-    await enqueueMutation("block", updatedTemplate.id, "upsert", updatedTemplate);
-
-    set((state) => ({
-      blocks: sortBlocks(
-        state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
-      )
-    }));
-  },
-
-  resumeRepeatedTask: async (templateId) => {
-    const template = get().blocks.find((b) => b.id === templateId && b.type === "recurring_template");
-    if (!template) return;
-
-    pushUndoSnapshot(get, set, "resume recurring task");
-    const updatedAt = nowIso();
-    const updatedTemplate = {
-      ...template,
-      metadata: {
-        ...template.metadata,
-        status: "active",
-        pausedAt: undefined,
-        updatedAt
-      }
-    };
-
-    await db.blocks.put(updatedTemplate);
-    await enqueueMutation("block", updatedTemplate.id, "upsert", updatedTemplate);
-
-    set((state) => ({
-      blocks: sortBlocks(
-        state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
-      )
-    }));
-  },
-
-  endRepeatedTask: async (templateId) => {
-    const template = get().blocks.find((b) => b.id === templateId && b.type === "recurring_template");
-    if (!template) return;
-
-    pushUndoSnapshot(get, set, "end recurring task");
-    const updatedAt = nowIso();
-    const updatedTemplate = {
-      ...template,
-      metadata: {
-        ...template.metadata,
-        status: "ended",
-        endDate: todayIso(),
-        updatedAt
-      }
-    };
-
-    await db.blocks.put(updatedTemplate);
-    await enqueueMutation("block", updatedTemplate.id, "upsert", updatedTemplate);
-
-    set((state) => ({
-      blocks: sortBlocks(
-        state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
-      )
-    }));
-  },
-
-  uploadTaskAttachment: async (taskId, file, userId) => {
-    const block = get().blocks.find((item) => item.id === taskId);
-    if (!block || block.type !== "task") return;
-
-    pushUndoSnapshot(get, set, "upload task image");
-    const updatedAt = nowIso();
-    const imageUrl = await uploadTaskImage({
-      file,
-      taskId,
-      userId,
-      oldPath: block.content.imageUrl
-    });
-    const updatedBlock = {
-      ...block,
-      content: { ...block.content, imageUrl },
-      metadata: { ...block.metadata, updatedAt }
-    };
-    await db.blocks.put(updatedBlock);
-    await enqueueMutation("block", updatedBlock.id, "upsert", updatedBlock);
-    set((state) => ({
-      blocks: state.blocks.map((item) => (item.id === taskId ? updatedBlock : item))
-    }));
-    get().setNotification("Image uploaded");
-  },
-
-  removeTaskAttachment: async (taskId) => {
-    const block = get().blocks.find((item) => item.id === taskId);
-    if (!block || block.type !== "task" || !block.content.imageUrl) return;
-
-    pushUndoSnapshot(get, set, "remove task image");
-    const updatedAt = nowIso();
-    await deleteTaskImage(block.content.imageUrl);
-    const updatedBlock = {
-      ...block,
-      content: { ...block.content, imageUrl: undefined },
-      metadata: { ...block.metadata, updatedAt }
-    };
-    await db.blocks.put(updatedBlock);
-    await enqueueMutation("block", updatedBlock.id, "upsert", updatedBlock);
-    set((state) => ({
-      blocks: state.blocks.map((item) => (item.id === taskId ? updatedBlock : item))
-    }));
-    get().setNotification("Image removed");
-  },
-
-  addRepeatedTask: async (taskData) => {
-    pushUndoSnapshot(get, set, "create recurring task");
-    const createdAt = nowIso();
-    const templateBlock = {
-      id: createId("block"),
-      pageId: "system-recurring",
-      type: "recurring_template",
-      order: 0,
-      content: {
-        title: taskData.title,
-        notes: taskData.notes || "",
-        subtasks: taskData.subtasks || []
-      },
-      metadata: {
-        status: "active",
-        priority: taskData.priority || "medium",
-        recurrence: taskData.recurrence || "daily",
-        customInterval: taskData.customInterval,
-        customUnit: taskData.customUnit,
-        startDate: taskData.startDate || todayIso(),
-        endDate: taskData.endDate || undefined,
-        deadlineTime: taskData.deadlineTime || undefined,
-        createdAt,
-        updatedAt: createdAt
-      }
-    };
-
-    await db.blocks.add(templateBlock);
-    await enqueueMutation("block", templateBlock.id, "upsert", templateBlock);
-
-    set((state) => ({
-      blocks: sortBlocks([...state.blocks, templateBlock])
-    }));
-    get().setNotification("Recurring schedule created");
-    return templateBlock;
-  },
-
-  updateRepeatedTask: async (templateId, taskData) => {
-    return get().editRepeatedTaskInstance(templateId, taskData);
-  },
-
-  deleteRepeatedTask: async (templateId, options = {}) => {
-    const template = get().blocks.find((b) => b.id === templateId && b.type === "recurring_template");
-    if (!template) return;
-
-    pushUndoSnapshot(get, set, "delete recurring task");
-
-    if (!options.completed && !options.failed && !options.due) {
+      pushUndoSnapshot(get, set, "pause recurring task");
+      const today = todayIso();
       const updatedAt = nowIso();
-      const archivedTemplate = {
+      const existingRanges = Array.isArray(template.metadata?.pausedRanges)
+        ? template.metadata.pausedRanges
+        : [];
+      const hasOpenRange = existingRanges.some((r) => r && r.start && !r.end);
+      const nextRanges = hasOpenRange ? existingRanges : [...existingRanges, { start: today }];
+
+      const updatedTemplate = {
         ...template,
         metadata: {
           ...template.metadata,
-          isArchived: true,
-          status: "ended",
-          endDate: todayIso(),
+          status: "paused",
+          pausedAt: today,
+          pausedRanges: nextRanges,
           updatedAt
         }
       };
-      await db.blocks.put(archivedTemplate);
-      await enqueueMutation("block", archivedTemplate.id, "upsert", archivedTemplate);
+
       set((state) => ({
-        blocks: sortBlocks(
-          state.blocks.map((b) => (b.id === templateId ? archivedTemplate : b))
-        )
+        blocks: state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
       }));
-      get().setNotification("Future recurring tasks deleted");
-      return;
-    }
 
-    await db.blocks.delete(templateId);
-    await enqueueMutation("block", templateId, "delete", template);
+      await db.blocks.put(updatedTemplate);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: updatedTemplate.id,
+          operation: "upsert",
+          payload: updatedTemplate
+        }
+      ]);
+    },
 
-    const blocksToRemove = [templateId];
+    resumeRepeatedTask: async (templateId) => {
+      const template = get().blocks.find(
+        (b) => b.id === templateId && b.type === "recurring_template"
+      );
+      if (!template) return;
 
-    if (options.completed || options.failed || options.due) {
+      pushUndoSnapshot(get, set, "resume recurring task");
+      const today = todayIso();
+      const updatedAt = nowIso();
+      const existingRanges = Array.isArray(template.metadata?.pausedRanges)
+        ? template.metadata.pausedRanges
+        : [];
+      const hasOpenRange = existingRanges.some((r) => r && r.start && !r.end);
+
+      let nextRanges;
+      if (hasOpenRange) {
+        nextRanges = existingRanges.map((r) =>
+          r && r.start && !r.end ? { ...r, end: today } : r
+        );
+      } else if (template.metadata?.pausedAt) {
+        nextRanges = [
+          ...existingRanges,
+          { start: template.metadata.pausedAt, end: today }
+        ];
+      } else {
+        nextRanges = existingRanges;
+      }
+
+      const updatedTemplate = {
+        ...template,
+        metadata: stripUndefinedKeys({
+          ...template.metadata,
+          status: "active",
+          pausedAt: undefined,
+          pausedRanges: nextRanges,
+          updatedAt
+        })
+      };
+
+      set((state) => ({
+        blocks: state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
+      }));
+
+      await db.blocks.put(updatedTemplate);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: updatedTemplate.id,
+          operation: "upsert",
+          payload: updatedTemplate
+        }
+      ]);
+    },
+
+    endRepeatedTask: async (templateId) => {
+      const template = get().blocks.find(
+        (b) => b.id === templateId && b.type === "recurring_template"
+      );
+      if (!template) return;
+
+      pushUndoSnapshot(get, set, "end recurring task");
+      const today = todayIso();
+      const updatedAt = nowIso();
+      const existingEndDate = template.metadata?.endDate;
+      const nextEndDate = existingEndDate && existingEndDate < today ? existingEndDate : today;
+
+      const updatedTemplate = {
+        ...template,
+        metadata: {
+          ...template.metadata,
+          status: "ended",
+          endDate: nextEndDate,
+          updatedAt
+        }
+      };
+
+      set((state) => ({
+        blocks: state.blocks.map((b) => (b.id === templateId ? updatedTemplate : b))
+      }));
+
+      await db.blocks.put(updatedTemplate);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: updatedTemplate.id,
+          operation: "upsert",
+          payload: updatedTemplate
+        }
+      ]);
+    },
+
+    addRepeatedTask: async (taskData) => {
+      pushUndoSnapshot(get, set, "create recurring task");
+      const createdAt = nowIso();
+      const templateBlock = {
+        id: createId("block"),
+        pageId: "system-recurring",
+        type: "recurring_template",
+        order: 0,
+        content: {
+          title: taskData.title,
+          notes: taskData.notes || "",
+          subtasks: taskData.subtasks || []
+        },
+        metadata: stripUndefinedKeys({
+          status: "active",
+          priority: taskData.priority || "medium",
+          recurrence: taskData.recurrence || "daily",
+          customInterval: taskData.customInterval,
+          customUnit: taskData.customUnit,
+          startDate: taskData.startDate || todayIso(),
+          endDate: taskData.endDate || undefined,
+          deadlineTime: taskData.deadlineTime || undefined,
+          createdAt,
+          updatedAt: createdAt
+        })
+      };
+
+      set((state) => ({
+        blocks: sortBlocks([...state.blocks, templateBlock])
+      }));
+
+      await db.blocks.put(templateBlock);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: templateBlock.id,
+          operation: "upsert",
+          payload: templateBlock
+        }
+      ]);
+
+      get().setNotification("Recurring schedule created");
+      return templateBlock;
+    },
+
+    deleteRepeatedTask: async (templateId, options = {}) => {
+      const template = get().blocks.find(
+        (b) => b.id === templateId && b.type === "recurring_template"
+      );
+      if (!template) return;
+
+      pushUndoSnapshot(get, set, "delete recurring task");
+
+      if (!options.completed && !options.failed && !options.due) {
+        const updatedAt = nowIso();
+        const today = todayIso();
+        const existingEndDate = template.metadata?.endDate;
+        const nextEndDate = existingEndDate && existingEndDate < today ? existingEndDate : today;
+
+        const archivedTemplate = {
+          ...template,
+          metadata: {
+            ...template.metadata,
+            isArchived: true,
+            status: "ended",
+            endDate: nextEndDate,
+            updatedAt
+          }
+        };
+
+        set((state) => ({
+          blocks: state.blocks.map((b) => (b.id === templateId ? archivedTemplate : b))
+        }));
+
+        await db.blocks.put(archivedTemplate);
+        await enqueueMutations([
+          {
+            entity: "block",
+            entityId: archivedTemplate.id,
+            operation: "upsert",
+            payload: archivedTemplate
+          }
+        ]);
+
+        get().setNotification("Future recurring tasks deleted");
+        return;
+      }
+
       const relatedBlocks = get().blocks.filter(
         (b) =>
-          (b.type === "completed_repeat" || b.type === "failed_repeat" || b.type === "recurring_instance") &&
+          (b.type === "completed_repeat" ||
+            b.type === "failed_repeat" ||
+            b.type === "recurring_instance") &&
           (b.content?.templateId === templateId || b.metadata?.templateId === templateId)
       );
 
-      for (const rel of relatedBlocks) {
-        await db.blocks.delete(rel.id);
-        await enqueueMutation("block", rel.id, "delete", rel);
-        blocksToRemove.push(rel.id);
-      }
+      const recordsToDelete = [template, ...relatedBlocks];
+      const removeIds = recordsToDelete.map((b) => b.id);
+      const removeSet = new Set(removeIds);
+
+      set((state) => ({
+        blocks: state.blocks.filter((b) => !removeSet.has(b.id))
+      }));
+
+      await db.blocks.bulkDelete(removeIds);
+      await enqueueMutations(
+        recordsToDelete.map((rec) => ({
+          entity: "block",
+          entityId: rec.id,
+          operation: "delete",
+          payload: rec
+        }))
+      );
+
+      get().setNotification("Recurring schedule deleted");
     }
-
-    const removeSet = new Set(blocksToRemove);
-    set((state) => ({
-      blocks: state.blocks.filter((b) => !removeSet.has(b.id))
-    }));
-
-    get().setNotification("Recurring schedule deleted");
-  }
-});
+  };
+};

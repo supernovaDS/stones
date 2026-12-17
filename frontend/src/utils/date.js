@@ -3,7 +3,28 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   day: "numeric"
 });
 
+const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric"
+});
+
 const pad = (value) => String(value).padStart(2, "0");
+
+const HAS_TZ_REGEX = /[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}(?::?\d{2})?)$/i;
+
+function normalizeIsoOffset(value) {
+  return value
+    .replace(/([+-]\d{2})(\d{2})$/, "$1:$2")
+    .replace(/([+-]\d{2})$/, "$1:00");
+}
+
+function parseWithTz(value) {
+  if (typeof value !== "string" || !HAS_TZ_REGEX.test(value)) return null;
+  const parsed = new Date(normalizeIsoOffset(value));
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
 
 export const toLocalDateString = (date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -15,82 +36,69 @@ export const formatShortDate = (value) => {
     return "No date";
   }
 
-  const dateStr = value.includes("T") ? value : `${value}T12:00:00`;
+  const tzDate = parseWithTz(value);
+  if (tzDate) {
+    return dateTimeFormatter.format(tzDate);
+  }
+
+  const hasTime = typeof value === "string" && value.includes("T");
+  const dateStr = hasTime ? value : `${value}T12:00:00`;
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return value;
 
-  if (value.includes("T")) {
-    return new Intl.DateTimeFormat(undefined, {
-      month: "short", day: "numeric", hour: "numeric", minute: "numeric"
-    }).format(date);
+  if (hasTime) {
+    return dateTimeFormatter.format(date);
   }
   return dateFormatter.format(date);
 };
 
-export const isToday = (value) => Boolean(value && value.slice(0, 10) === todayIso());
+export const isToday = (value) => {
+  const localDate = toDateInput(value);
+  return Boolean(localDate && localDate === todayIso());
+};
 
 export const isOverdue = (value) => {
   if (!value) return false;
+  const tzDate = parseWithTz(value);
+  if (tzDate) {
+    return tzDate < new Date();
+  }
   const dateStr = value.includes("T") ? value : `${value}T23:59:59`;
   return new Date(dateStr) < new Date();
 };
 
 export const toInputDate = (value) => {
   if (!value) return "";
+  const tzDate = parseWithTz(value);
+  if (tzDate) {
+    return `${toLocalDateString(tzDate)}T${pad(tzDate.getHours())}:${pad(tzDate.getMinutes())}`;
+  }
+  if (typeof value === "string" && HAS_TZ_REGEX.test(value)) {
+    return "";
+  }
   if (value.length === 10) return `${value}T12:00`;
   return value.slice(0, 16);
 };
 
 export const toDateInput = (value) => {
   if (!value) return "";
+  const tzDate = parseWithTz(value);
+  if (tzDate) {
+    return toLocalDateString(tzDate);
+  }
+  if (typeof value === "string" && HAS_TZ_REGEX.test(value)) {
+    return "";
+  }
   return value.slice(0, 10);
-};
-
-const addDays = (dateValue, days) => {
-  const date = new Date(`${dateValue}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  return toLocalDateString(date);
-};
-
-export const nextRecurringDate = (deadline, recurrence, interval = 1) => {
-  if (!deadline || recurrence === "none") {
-    return undefined;
-  }
-
-  const datePart = deadline.slice(0, 10);
-
-  if (recurrence === "daily") {
-    return addDays(datePart, 1);
-  }
-
-  if (recurrence === "weekly") {
-    return addDays(datePart, 7);
-  }
-
-  if (recurrence === "weekdays") {
-    let next = addDays(datePart, 1);
-    while ([0, 6].includes(new Date(`${next}T00:00:00`).getDay())) {
-      next = addDays(next, 1);
-    }
-    return next;
-  }
-
-  if (recurrence === "monthly") {
-    const date = new Date(`${datePart}T00:00:00`);
-    date.setMonth(date.getMonth() + 1);
-    return toLocalDateString(date);
-  }
-
-  if (recurrence === "custom") {
-    return addDays(datePart, Math.max(1, Number(interval || 1)));
-  }
-
-  return undefined;
 };
 
 export const toLocalDateFromIso = (completedAt) => {
   if (!completedAt) return "";
-  if (completedAt.includes("T")) {
+  const tzDate = parseWithTz(completedAt);
+  if (tzDate) {
+    return toLocalDateString(tzDate);
+  }
+  if (typeof completedAt === "string" && completedAt.includes("T")) {
     const date = new Date(completedAt);
     if (!Number.isNaN(date.getTime())) {
       return toLocalDateString(date);
@@ -98,4 +106,3 @@ export const toLocalDateFromIso = (completedAt) => {
   }
   return completedAt.slice(0, 10);
 };
-

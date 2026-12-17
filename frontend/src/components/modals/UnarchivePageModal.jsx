@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, ArchiveRestore, FolderPlus, Folder, FileText, Check } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { clsx } from "clsx";
 
@@ -10,7 +11,15 @@ export function UnarchivePageModal() {
     sections,
     unarchivePage,
     setArchivedPagesOpen
-  } = useAppStore();
+  } = useAppStore(
+    useShallow((state) => ({
+      unarchiveModalPage: state.unarchiveModalPage,
+      setUnarchiveModalPage: state.setUnarchiveModalPage,
+      sections: state.sections,
+      unarchivePage: state.unarchivePage,
+      setArchivedPagesOpen: state.setArchivedPagesOpen
+    }))
+  );
 
   const [destinationMode, setDestinationMode] = useState(
     sections.length > 0 ? "existing" : "none"
@@ -20,44 +29,93 @@ export function UnarchivePageModal() {
   );
   const [newSectionTitle, setNewSectionTitle] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const prevPageIdRef = useRef(null);
+
+  useEffect(() => {
+    if (!unarchiveModalPage) {
+      prevPageIdRef.current = null;
+      submittingRef.current = false;
+      return;
+    }
+
+    if (prevPageIdRef.current !== unarchiveModalPage.id) {
+      prevPageIdRef.current = unarchiveModalPage.id;
+      submittingRef.current = false;
+      setDestinationMode(sections.length > 0 ? "existing" : "none");
+      setSelectedSectionId(sections[0]?.id || "");
+      setNewSectionTitle("");
+      setError("");
+      setSubmitting(false);
+      return;
+    }
+
+    if (sections.length === 0) {
+      if (destinationMode === "existing") {
+        setDestinationMode("none");
+      }
+      if (selectedSectionId !== "") {
+        setSelectedSectionId("");
+      }
+    } else if (!selectedSectionId || !sections.some((sec) => sec.id === selectedSectionId)) {
+      setSelectedSectionId(sections[0].id);
+    }
+  }, [unarchiveModalPage, sections, destinationMode, selectedSectionId]);
 
   if (!unarchiveModalPage) return null;
 
+  const handleClose = () => {
+    if (submittingRef.current || submitting) return;
+    setUnarchiveModalPage(null);
+  };
+
   const handleRestore = async (e) => {
     e?.preventDefault();
+    if (submittingRef.current || submitting) return;
     setError("");
 
-    if (destinationMode === "new") {
-      if (!newSectionTitle.trim()) {
-        setError("Please enter a section name.");
-        return;
-      }
-      await unarchivePage(unarchiveModalPage.id, {
-        newSectionTitle: newSectionTitle.trim()
-      });
-    } else if (destinationMode === "existing") {
-      if (!selectedSectionId) {
-        setError("Please select a section.");
-        return;
-      }
-      await unarchivePage(unarchiveModalPage.id, {
-        sectionId: selectedSectionId
-      });
-    } else {
-      await unarchivePage(unarchiveModalPage.id, { sectionId: null });
+    if (destinationMode === "new" && !newSectionTitle.trim()) {
+      setError("Please enter a section name.");
+      return;
+    }
+    if (destinationMode === "existing" && !selectedSectionId) {
+      setError("Please select a section.");
+      return;
     }
 
-    setUnarchiveModalPage(null);
-    setArchivedPagesOpen(false);
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      if (destinationMode === "new") {
+        await unarchivePage(unarchiveModalPage.id, {
+          newSectionTitle: newSectionTitle.trim()
+        });
+      } else if (destinationMode === "existing") {
+        await unarchivePage(unarchiveModalPage.id, {
+          sectionId: selectedSectionId
+        });
+      } else {
+        await unarchivePage(unarchiveModalPage.id, { sectionId: null });
+      }
+
+      setUnarchiveModalPage(null);
+      setArchivedPagesOpen(false);
+    } catch (err) {
+      setError(err?.message || "Failed to restore page.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
     <div
-      className="modal-backdrop animate-fade-in z-50"
-      onClick={() => setUnarchiveModalPage(null)}
+      className="modal-backdrop z-50"
+      onClick={handleClose}
     >
       <div
-        className="modal-card w-[min(90vw,520px)] max-h-[90vh] overflow-y-auto p-6 animate-scale-in"
+        className="modal-card w-[min(90vw,520px)] max-h-[90vh] overflow-y-auto p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -76,7 +134,8 @@ export function UnarchivePageModal() {
           </div>
           <button
             className="icon-button"
-            onClick={() => setUnarchiveModalPage(null)}
+            disabled={submitting}
+            onClick={handleClose}
             type="button"
             title="Close"
           >
@@ -202,16 +261,18 @@ export function UnarchivePageModal() {
           <div className="mt-4 flex items-center justify-end gap-2">
             <button
               type="button"
+              disabled={submitting}
               className="nb-button text-xs px-4 py-2"
-              onClick={() => setUnarchiveModalPage(null)}
+              onClick={handleClose}
             >
               Cancel
             </button>
             <button
               type="submit"
+              disabled={submitting}
               className="nb-button primary text-xs px-4 py-2 flex items-center gap-1.5 font-black"
             >
-              <Check size={14} /> Restore Page
+              <Check size={14} /> {submitting ? "Restoring..." : "Restore Page"}
             </button>
           </div>
         </form>

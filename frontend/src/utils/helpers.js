@@ -1,4 +1,4 @@
-import { formatShortDate, isOverdue, isToday, todayIso, toLocalDateString, toLocalDateFromIso } from "./date";
+import { isOverdue, isToday, todayIso, toDateInput, toLocalDateString, toLocalDateFromIso } from "./date";
 
 // ── Task filtering ──────────────────────────────────────────────
 
@@ -8,12 +8,12 @@ export function taskMatchesFilter(task, filter) {
   if (filter === "failed") return task.metadata.failed;
   if (filter === "today") return isToday(task.metadata.deadline);
   if (filter === "overdue") return !task.metadata.completed && !task.metadata.failed && isOverdue(task.metadata.deadline);
-  if (filter === "upcoming") return !task.metadata.completed && !task.metadata.failed && task.metadata.deadline && task.metadata.deadline.slice(0, 10) > todayIso();
+  if (filter === "upcoming") return !task.metadata.completed && !task.metadata.failed && task.metadata.deadline && toDateInput(task.metadata.deadline) > todayIso();
   if (filter === "no-date") return !task.metadata.completed && !task.metadata.failed && !task.metadata.deadline;
-  if (filter === "high") return task.metadata.priority === "high";
+  if (filter === "high") return !task.metadata.completed && !task.metadata.failed && task.metadata.priority === "high";
   return true;
 }
-
+
 // ── Calendar helpers ────────────────────────────────────────────
 
 export function getCalendarDays(cursor, force42 = false) {
@@ -21,7 +21,7 @@ export function getCalendarDays(cursor, force42 = false) {
   const last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
   const start = new Date(first);
   start.setDate(first.getDate() - first.getDay());
-  
+
   let length = 42;
   if (!force42) {
     const totalDaysNeeded = first.getDay() + last.getDate();
@@ -46,14 +46,6 @@ export function priorityDot(priority) {
 }
 
 // ── Insights helpers ────────────────────────────────────────────
-
-export function heatColor(count) {
-  if (count === 0) return "bg-[#eef2ea] dark:bg-[#12151a]";
-  if (count === 1) return "bg-[#dff8d4] dark:bg-[#0a2818]";
-  if (count === 2) return "bg-[#8bdc65] dark:bg-[#0a3d28]";
-  if (count === 3) return "bg-[#ffb45c] dark:bg-[#3d2800]";
-  return "bg-[#8f75ff] dark:bg-[#1a1040]";
-}
 
 export function calculateStreak(tasks) {
   const completedDays = new Set(
@@ -84,76 +76,313 @@ export function calculateStreak(tasks) {
   return streak;
 }
 
-// ── Text / export helpers ───────────────────────────────────────
+// ── Security & URL / HTML sanitization helpers ──────────────────
 
-export function slugify(value) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "page";
+export function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
-export function downloadText(filename, text, type) {
-  const blob = new Blob([text], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+export function parseTimestampMs(iso) {
+  if (!iso) return 0;
+  if (typeof iso === "number") return Number.isFinite(iso) ? iso : 0;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? 0 : ms;
 }
 
-// ── Markdown rendering ──────────────────────────────────────────
+export function getArchivedPageIds(pages) {
+  return new Set((pages || []).filter((p) => p?.archived).map((p) => p.id));
+}
+
+export function sanitizeUrl(url) {
+  if (!url || typeof url !== "string") return "#";
+  // Strip ASCII control characters (including tabs/newlines/NUL) before parsing
+  const clean = url.replace(/[\u0000-\u001F\u007F]/g, "").trim();
+  if (!clean) return "#";
+  // Reject protocol-relative URLs (//host, \\host, /\host, \/host) and leading slashes
+  if (/^[/\\]{2}/.test(clean) || clean.startsWith("/") || clean.startsWith("\\")) {
+    return "#";
+  }
+  try {
+    const parsed = new URL(clean);
+    if (["http:", "https:", "mailto:"].includes(parsed.protocol)) {
+      return clean;
+    }
+  } catch {
+    // invalid or relative URL
+  }
+  return "#";
+}
+
+const DROP_SUBTREE_TAGS = new Set([
+  "SCRIPT",
+  "NOSCRIPT",
+  "TEMPLATE",
+  "STYLE",
+  "IFRAME",
+  "OBJECT",
+  "EMBED",
+  "SVG",
+  "MATH",
+  "VIDEO",
+  "AUDIO",
+  "SOURCE",
+  "TRACK",
+  "IMG",
+  "PICTURE",
+  "FORM",
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "LINK",
+  "META",
+  "BASE",
+  "TITLE",
+  "XMP",
+  "NOEMBED",
+  "NOFRAMES",
+  "PLAINTEXT",
+  "APPLET",
+  "FRAME",
+  "FRAMESET",
+  "PARAM",
+  "PORTAL",
+  "BGSOUND",
+  "KEYGEN"
+]);
+
+const ALLOWED_RICH_TAGS = new Set([
+  "P",
+  "DIV",
+  "SPAN",
+  "BR",
+  "B",
+  "STRONG",
+  "I",
+  "EM",
+  "U",
+  "S",
+  "STRIKE",
+  "UL",
+  "OL",
+  "LI",
+  "A",
+  "BLOCKQUOTE",
+  "CODE",
+  "PRE",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "FONT"
+]);
+
+const ALLOWED_ALIGN_VALUES = new Set(["left", "center", "right", "justify"]);
+const HEX_COLOR_RE = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const NAMED_COLOR_RE = /^[a-z]{1,25}$/i;
+const FUNC_COLOR_RE = /^(?:rgb|hsl)a?\(\s*[0-9.%\s,/+-]{1,40}\)$/i;
+const TEXT_ALIGN_RE = /^(?:left|center|right|justify|start|end)$/i;
+const FONT_WEIGHT_RE = /^(?:normal|bold|bolder|lighter|[1-9]00)$/i;
+const FONT_STYLE_RE = /^(?:normal|italic|oblique)$/i;
+const TEXT_DECORATION_RE = /^(?:none|underline|line-through|overline)(?:\s+(?:none|underline|line-through|overline))*$/i;
+
+function isSafeCssColor(val) {
+  if (!val || typeof val !== "string") return false;
+  const trimmed = val.trim();
+  return HEX_COLOR_RE.test(trimmed) || NAMED_COLOR_RE.test(trimmed) || FUNC_COLOR_RE.test(trimmed);
+}
+
+function sanitizeInlineStyle(rawStyle) {
+  if (!rawStyle || typeof rawStyle !== "string") return "";
+  if (/url\s*\(|expression\s*\(|javascript:|vbscript:|data:|@import|\\|\/\*/i.test(rawStyle)) {
+    return "";
+  }
+  const kept = [];
+  for (const decl of rawStyle.split(";")) {
+    const colonIdx = decl.indexOf(":");
+    if (colonIdx <= 0) continue;
+    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+    const val = decl.slice(colonIdx + 1).trim();
+    if (!val) continue;
+
+    if (prop === "color" || prop === "background-color") {
+      if (isSafeCssColor(val)) kept.push(`${prop}: ${val}`);
+    } else if (prop === "text-align") {
+      if (TEXT_ALIGN_RE.test(val)) kept.push(`${prop}: ${val.toLowerCase()}`);
+    } else if (prop === "font-weight") {
+      if (FONT_WEIGHT_RE.test(val)) kept.push(`${prop}: ${val.toLowerCase()}`);
+    } else if (prop === "font-style") {
+      if (FONT_STYLE_RE.test(val)) kept.push(`${prop}: ${val.toLowerCase()}`);
+    } else if (prop === "text-decoration") {
+      if (TEXT_DECORATION_RE.test(val)) kept.push(`${prop}: ${val.toLowerCase()}`);
+    }
+  }
+  return kept.join("; ");
+}
+
+export function sanitizeRichHtml(rawHtml) {
+  if (!rawHtml || typeof rawHtml !== "string") return "";
+  if (typeof DOMParser === "undefined") return escapeHtml(rawHtml);
+
+  const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+
+  const sanitizeChildren = (parent) => {
+    const children = Array.from(parent.childNodes);
+    for (const child of children) {
+      if (child.nodeType === 3) {
+        continue;
+      }
+      if (child.nodeType !== 1) {
+        child.remove();
+        continue;
+      }
+
+      const tag = child.tagName.toUpperCase();
+      if (DROP_SUBTREE_TAGS.has(tag)) {
+        child.remove();
+        continue;
+      }
+
+      sanitizeChildren(child);
+
+      if (!ALLOWED_RICH_TAGS.has(tag)) {
+        const frag = doc.createDocumentFragment();
+        while (child.firstChild) {
+          frag.appendChild(child.firstChild);
+        }
+        parent.replaceChild(frag, child);
+        continue;
+      }
+
+      const keptAttrs = {};
+      if (tag === "A") {
+        const rawHref = child.getAttribute("href");
+        const safeHref = rawHref ? sanitizeUrl(rawHref) : "#";
+        if (safeHref !== "#") {
+          keptAttrs.href = safeHref;
+          keptAttrs.target = "_blank";
+          keptAttrs.rel = "noopener noreferrer";
+        }
+      } else if (tag === "FONT") {
+        const color = child.getAttribute("color");
+        if (color && isSafeCssColor(color)) {
+          keptAttrs.color = color.trim();
+        }
+      } else if (tag === "P" || tag === "DIV") {
+        const align = child.getAttribute("align")?.trim().toLowerCase();
+        if (align && ALLOWED_ALIGN_VALUES.has(align)) {
+          keptAttrs.align = align;
+        }
+      }
+
+      const rawStyle = child.getAttribute("style");
+      if (rawStyle) {
+        const safeStyle = sanitizeInlineStyle(rawStyle);
+        if (safeStyle) {
+          keptAttrs.style = safeStyle;
+        }
+      }
+
+      for (const attr of Array.from(child.attributes)) {
+        child.removeAttribute(attr.name);
+      }
+      for (const [k, v] of Object.entries(keptAttrs)) {
+        child.setAttribute(k, v);
+      }
+    }
+  };
+
+  sanitizeChildren(doc.body);
+  return doc.body.innerHTML;
+}
 
 export function getEmbedUrl(url) {
-  if (!url) return null;
+  if (!url || typeof url !== "string") return null;
   try {
-    const parsed = new URL(url);
-    if (parsed.hostname.includes("youtube.com") || parsed.hostname.includes("youtu.be")) {
-      const videoId = parsed.searchParams.get("v") || parsed.pathname.slice(1);
-      if (videoId) return `https://www.youtube.com/embed/${videoId}`;
+    const parsed = new URL(url.trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
     }
-    if (parsed.hostname.includes("spotify.com")) {
-      if (!url.includes("/embed/")) {
-        return url.replace("open.spotify.com", "open.spotify.com/embed");
+    const host = parsed.hostname.toLowerCase();
+
+    if (host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") {
+      const videoId = parsed.searchParams.get("v");
+      if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+        return `https://www.youtube.com/embed/${videoId}`;
       }
-      return url;
     }
-    if (parsed.hostname.includes("instagram.com")) {
+    if (host === "youtu.be") {
+      const videoId = parsed.pathname.slice(1).split("/")[0];
+      if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+        return `https://www.youtube.com/embed/${videoId}`;
+      }
+    }
+    if (host === "open.spotify.com") {
+      const cleanPath = parsed.pathname.startsWith("/embed/")
+        ? parsed.pathname
+        : `/embed${parsed.pathname}`;
+      return `https://open.spotify.com${cleanPath}`;
+    }
+    if (host === "instagram.com" || host === "www.instagram.com") {
       const path = parsed.pathname.replace(/\/$/, "");
-      if (path.startsWith("/p/") || path.startsWith("/reel/")) {
+      if (/^\/(p|reel)\/[a-zA-Z0-9_-]+$/.test(path)) {
         return `https://www.instagram.com${path}/embed`;
       }
     }
-    if (parsed.hostname.includes("drive.google.com")) {
-      return url.replace("/view", "/preview");
+    if (host === "drive.google.com") {
+      const match = parsed.pathname.match(/^\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (match) {
+        return `https://drive.google.com/file/d/${match[1]}/preview`;
+      }
     }
-  } catch (err) {
+  } catch {
     // invalid URL
   }
   return null;
 }
 
-
-
 // ── Notification helpers ────────────────────────────────────────
 
 export function notifyDueReminders(tasks, setNotification) {
+  if (!Array.isArray(tasks) || typeof setNotification !== "function") return;
   const now = Date.now();
   const firedKey = "stones-fired-reminders";
-  const fired = new Set(JSON.parse(localStorage.getItem(firedKey) ?? "[]"));
+  let firedList = [];
+  try {
+    firedList = JSON.parse(localStorage.getItem(firedKey) ?? "[]");
+  } catch {
+    firedList = [];
+  }
+  const fired = new Set(Array.isArray(firedList) ? firedList : []);
   let changed = false;
 
   for (const task of tasks) {
-    if (!task.metadata.reminderAt || fired.has(task.id)) continue;
-    const due = new Date(task.metadata.reminderAt).getTime();
+    const reminderAt = task?.metadata?.reminderAt;
+    if (!reminderAt) continue;
+    const reminderKey = `${task.id}:${reminderAt}`;
+    if (fired.has(reminderKey)) continue;
+    const due = new Date(reminderAt).getTime();
     if (Number.isNaN(due) || due > now) continue;
 
-    const title = task.content.title || "Task reminder";
+    const title = task.content?.title || "Task reminder";
     setNotification(`Reminder: ${title}`);
-    fired.add(task.id);
+    fired.add(reminderKey);
     changed = true;
   }
 
   if (changed) {
-    localStorage.setItem(firedKey, JSON.stringify([...fired].slice(-200)));
+    try {
+      localStorage.setItem(firedKey, JSON.stringify([...fired].slice(-200)));
+    } catch {
+      // ignore storage quota errors
+    }
   }
 }
 

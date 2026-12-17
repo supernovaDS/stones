@@ -69,6 +69,5 @@ export async function clearLocalWorkspaceData() {
       }
     });
   }
-  localStorage.removeItem("stones-active-page-id");
   localStorage.removeItem("stones-current-user-id");
 }

@@ -1,41 +1,64 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useAppStore } from "../store/useAppStore";
 import { syncManager } from "../sync/syncManager";
 
-const initialStatus = {
-  phase: navigator.onLine ? "idle" : "offline",
-  pendingCount: 0,
-  lastSyncedAt: null,
-  error: "",
-  isOnline: navigator.onLine
-};
-
 export function useSync(user) {
-  const [status, setStatus] = useState(initialStatus);
+  const [status, setStatus] = useState(() => syncManager.getStatus());
 
   useEffect(() => syncManager.subscribe(setStatus), []);
 
   useEffect(() => {
-    if (!user?.id) return undefined;
+    if (!user?.id) {
+      syncManager.cancel();
+      return undefined;
+    }
 
-    const runSync = () => void syncManager.syncNow(user.id);
+    const runSync = async () => {
+      await useAppStore.getState().flushPendingBlockWrites?.();
+      await syncManager.syncNow(user.id);
+    };
+    const handleOnline = async () => {
+      await useAppStore.getState().flushPendingBlockWrites?.();
+      await syncManager.syncNow(user.id, { resetBackoff: true, fullPull: true });
+    };
     const scheduleSync = () => syncManager.schedule(user.id, 400);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        void useAppStore.getState().flushPendingBlockWrites?.();
+      } else if (document.visibilityState === "visible") {
+        scheduleSync();
+      }
+    };
+    const handlePageHide = () => {
+      void useAppStore.getState().flushPendingBlockWrites?.();
+    };
 
-    runSync();
-    window.addEventListener("online", scheduleSync);
+    void runSync();
+    window.addEventListener("online", handleOnline);
     window.addEventListener("offline", runSync);
     window.addEventListener("stones-sync-requested", scheduleSync);
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     const interval = window.setInterval(scheduleSync, 2 * 60 * 1000);
 
     return () => {
-      window.removeEventListener("online", scheduleSync);
+      syncManager.cancel();
+      window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", runSync);
       window.removeEventListener("stones-sync-requested", scheduleSync);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.clearInterval(interval);
     };
   }, [user?.id]);
 
+  const syncNow = useCallback(async () => {
+    await useAppStore.getState().flushPendingBlockWrites?.();
+    return syncManager.syncNow(user?.id, { manual: true, fullPull: true });
+  }, [user?.id]);
+
   return {
     ...status,
-    syncNow: () => syncManager.syncNow(user?.id)
+    syncNow
   };
 }
