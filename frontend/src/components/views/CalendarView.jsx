@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, Plus, XCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, SkipForward, XCircle } from "lucide-react";
 import { clsx } from "clsx";
 import { useState, useMemo, useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { parseVirtualTaskId } from "../../store/storeHelpers";
 import { useAppStore } from "../../store/useAppStore";
 import { formatShortDate, todayIso, toDateInput, toLocalDateString } from "../../utils/date";
 import { getArchivedPageIds, shiftMonth, getCalendarDays, priorityDot } from "../../utils/helpers";
@@ -14,6 +15,7 @@ export function CalendarView() {
     pages,
     openTaskModal,
     setSelectedTask,
+    skipRepeatedTaskInstance,
     toggleTask,
     toggleFailTask
   } = useAppStore(
@@ -22,6 +24,7 @@ export function CalendarView() {
       pages: state.pages,
       openTaskModal: state.openTaskModal,
       setSelectedTask: state.setSelectedTask,
+      skipRepeatedTaskInstance: state.skipRepeatedTaskInstance,
       toggleTask: state.toggleTask,
       toggleFailTask: state.toggleFailTask
     }))
@@ -31,6 +34,7 @@ export function CalendarView() {
   const [taskPage, setTaskPage] = useState(0);
 
   const days = useMemo(() => getCalendarDays(cursor), [cursor]);
+  const dayKeys = useMemo(() => new Set(days.map((d) => toLocalDateString(d))), [days]);
   const monthLabel = useMemo(
     () => cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
     [cursor]
@@ -63,10 +67,14 @@ export function CalendarView() {
     return map;
   }, [blocks, pages, days, preIndexed]);
 
-  const selectedTasks = useMemo(
-    () => tasksByDay.get(selectedDay) || [],
-    [tasksByDay, selectedDay]
-  );
+  const selectedTasks = useMemo(() => {
+    const fromMonth = tasksByDay.get(selectedDay) || [];
+    if (dayKeys.has(selectedDay)) {
+      return fromMonth;
+    }
+    const virtualForDay = getVirtualTasksForDate(selectedDay, blocks, preIndexed);
+    return [...fromMonth, ...virtualForDay];
+  }, [tasksByDay, dayKeys, selectedDay, blocks, preIndexed]);
 
   const PAGE_SIZE = 4;
   const totalPages = Math.ceil(selectedTasks.length / PAGE_SIZE);
@@ -189,7 +197,11 @@ export function CalendarView() {
                             )}
                           >
                             {task.content.title || "Untitled task"}
-                            {task.isVirtual ? " (Repeating)" : ""}
+                            {task.isVirtual
+                              ? task.metadata.isRescheduled
+                                ? " (Repeating • Rescheduled)"
+                                : " (Repeating)"
+                              : ""}
                           </span>
                           <span className="text-xs text-stone-500 dark:text-[#7a7670] capitalize">
                             {task.metadata.priority ?? "medium"} Priority
@@ -197,6 +209,21 @@ export function CalendarView() {
                         </button>
                       </div>
                       <div className="flex flex-shrink-0 items-center gap-1">
+                        {task.isVirtual && !isCompleted && !isFailed && (
+                          <button
+                            className="icon-button !h-8 !w-8 bg-white text-stone-600 dark:bg-[#12151a] dark:text-[#7a7670]"
+                            onClick={() => {
+                              const { templateId, dateStr } = parseVirtualTaskId(task.id);
+                              if (templateId && dateStr) {
+                                void skipRepeatedTaskInstance(templateId, dateStr);
+                              }
+                            }}
+                            title="Skip occurrence"
+                            type="button"
+                          >
+                            <SkipForward size={14} />
+                          </button>
+                        )}
                         {(!isCompleted || isFailed) && (
                           <button 
                             className={clsx(

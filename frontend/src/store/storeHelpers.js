@@ -1,8 +1,13 @@
 import { db } from "../db/schema";
 import { enqueueMutations } from "../sync/syncQueue";
-import { todayIso } from "../utils/date";
+import { toDateInput, todayIso } from "../utils/date";
 import { parseTimestampMs } from "../utils/helpers";
 import { createUuid } from "../utils/ids";
+import {
+  finalizePausedRangesForEnd,
+  getEffectivePauseDate,
+  resolveRecurringEndDate
+} from "../utils/recurrence";
 
 export const MAX_RECENTLY_DELETED = 50;
 export const RECYCLE_BIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -301,20 +306,39 @@ export const parseVirtualTaskId = (taskId) => {
   return { isVirtual: true, templateId, dateStr };
 };
 
-export const buildRecurringInstanceBlock = (templateId, dateStr, subtasksPatch, existingInstance = null) => {
+export const buildRecurringInstanceBlock = (
+  templateId,
+  dateStr,
+  subtasksPatch,
+  existingInstance = null,
+  extraContent = null
+) => {
   const instanceId = `instance_${templateId}_${dateStr}`;
   const updatedAt = nowIso();
+  const baseContent = existingInstance
+    ? { ...existingInstance.content }
+    : { templateId, dateStr };
+
+  if (subtasksPatch !== undefined) {
+    baseContent.subtasks = subtasksPatch;
+  }
+  if (extraContent && typeof extraContent === "object") {
+    for (const [key, val] of Object.entries(extraContent)) {
+      if (val === undefined) {
+        delete baseContent[key];
+      } else {
+        baseContent[key] = val;
+      }
+    }
+  }
+
   if (!existingInstance) {
     return {
       id: instanceId,
       pageId: "system-recurring-instances",
       type: "recurring_instance",
       order: 0,
-      content: {
-        templateId,
-        dateStr,
-        subtasks: subtasksPatch
-      },
+      content: baseContent,
       metadata: {
         createdAt: updatedAt,
         updatedAt
@@ -323,10 +347,7 @@ export const buildRecurringInstanceBlock = (templateId, dateStr, subtasksPatch, 
   }
   return {
     ...existingInstance,
-    content: {
-      ...existingInstance.content,
-      subtasks: subtasksPatch
-    },
+    content: baseContent,
     metadata: {
       ...existingInstance.metadata,
       updatedAt
@@ -396,15 +417,36 @@ export const checkAndEndExpiredRecurringTasks = async (blocks) => {
   for (const block of blocks) {
     if (block.type === "recurring_template" && !block.deleted) {
       const status = block.metadata?.status || "active";
-      const endDate = block.metadata?.endDate;
-      if (status !== "ended" && endDate && today > endDate) {
+      const existingEndDate = block.metadata?.endDate
+        ? toDateInput(block.metadata.endDate)
+        : null;
+      const pauseDate = getEffectivePauseDate(block.metadata);
+      const isExpired = status !== "ended" && Boolean(existingEndDate) && today > existingEndDate;
+      const needsEndedPauseClamp =
+        status === "ended" &&
+        Boolean(pauseDate) &&
+        (!existingEndDate || pauseDate < existingEndDate);
+
+      if (isExpired || needsEndedPauseClamp) {
+        const nextEndDate = isExpired
+          ? resolveRecurringEndDate(block.metadata, existingEndDate)
+          : pauseDate;
+        const nextMeta = {
+          ...block.metadata,
+          status: "ended",
+          endDate: nextEndDate,
+          updatedAt: nowIso()
+        };
+        delete nextMeta.pausedAt;
+        const finalizedRanges = finalizePausedRangesForEnd(block.metadata?.pausedRanges);
+        if (finalizedRanges) {
+          nextMeta.pausedRanges = finalizedRanges;
+        } else {
+          delete nextMeta.pausedRanges;
+        }
         const updated = {
           ...block,
-          metadata: {
-            ...block.metadata,
-            status: "ended",
-            updatedAt: nowIso()
-          }
+          metadata: nextMeta
         };
         templatesToUpdate.push(updated);
         updatedBlocks.push(updated);

@@ -4,11 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { clearLocalWorkspaceData, db } from "../src/db/schema";
 import { useIsBlocked } from "../src/hooks/useIsBlocked";
-import { resetUndoDebounce } from "../src/store/storeHelpers";
+import { checkAndEndExpiredRecurringTasks, resetUndoDebounce } from "../src/store/storeHelpers";
 import { useAppStore } from "../src/store/useAppStore";
-import { todayIso } from "../src/utils/date";
+import { toLocalDateString, todayIso } from "../src/utils/date";
 import { notifyDueReminders } from "../src/utils/helpers";
-import { deterministicRepeatId } from "../src/utils/recurrence";
+import {
+  deterministicRepeatId,
+  getVirtualTasksForDate,
+  getVirtualTasksForFilter
+} from "../src/utils/recurrence";
 
 describe("Store state, workspace, blockSlice, recoverySlice, uiSlice & useIsBlocked", () => {
   beforeEach(async () => {
@@ -339,5 +343,367 @@ describe("Store state, workspace, blockSlice, recoverySlice, uiSlice & useIsBloc
       root.unmount();
     });
     container.remove();
+  });
+
+  it("ends or future-deletes paused recurring tasks from their pause date and heals expired/buggy templates", async () => {
+    await useAppStore.getState().initialize();
+    const today = todayIso();
+    const daysAgo = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() - n);
+      return toLocalDateString(d);
+    };
+
+    const startDate = daysAgo(10);
+    const pauseDate = daysAgo(5);
+    const afterPauseDate = daysAgo(3);
+
+    // 1. Paused with pausedRanges -> endRepeatedTask ends from pauseDate, not today
+    const tplPausedRanges = await useAppStore.getState().addRepeatedTask({
+      title: "Paused Ranges Task",
+      recurrence: "daily",
+      startDate
+    });
+    await db.blocks.update(tplPausedRanges.id, {
+      metadata: {
+        ...tplPausedRanges.metadata,
+        status: "paused",
+        pausedAt: pauseDate,
+        pausedRanges: [
+          { start: daysAgo(9), end: daysAgo(7) },
+          { start: pauseDate }
+        ]
+      }
+    });
+    await useAppStore.getState().syncDbUpdates();
+
+    await useAppStore.getState().endRepeatedTask(tplPausedRanges.id);
+    const endedRangesTpl = useAppStore.getState().blocks.find((b) => b.id === tplPausedRanges.id);
+    expect(endedRangesTpl.metadata.status).toBe("ended");
+    expect(endedRangesTpl.metadata.endDate).toBe(pauseDate);
+    expect(endedRangesTpl.metadata.pausedAt).toBeUndefined();
+    expect(endedRangesTpl.metadata.pausedRanges).toEqual([{ start: daysAgo(9), end: daysAgo(7) }]);
+    expect(getVirtualTasksForDate(pauseDate, [endedRangesTpl])).toHaveLength(1);
+    expect(getVirtualTasksForDate(afterPauseDate, [endedRangesTpl])).toHaveLength(0);
+    expect(getVirtualTasksForDate(today, [endedRangesTpl])).toHaveLength(0);
+    const openForRanges = getVirtualTasksForFilter("open", [endedRangesTpl]);
+    expect(openForRanges.some((t) => t.id === `virtual_${tplPausedRanges.id}_${afterPauseDate}`)).toBe(false);
+    expect(openForRanges.some((t) => t.id === `virtual_${tplPausedRanges.id}_${today}`)).toBe(false);
+
+    // 2. Legacy pausedAt-only -> future-only deleteRepeatedTask ends from pauseDate
+    const tplLegacyPaused = await useAppStore.getState().addRepeatedTask({
+      title: "Legacy Paused Delete",
+      recurrence: "daily",
+      startDate
+    });
+    await db.blocks.update(tplLegacyPaused.id, {
+      metadata: {
+        ...tplLegacyPaused.metadata,
+        status: "paused",
+        pausedAt: pauseDate
+      }
+    });
+    await useAppStore.getState().syncDbUpdates();
+
+    await useAppStore.getState().deleteRepeatedTask(tplLegacyPaused.id, {
+      completed: false,
+      failed: false,
+      due: false
+    });
+    const deletedLegacyTpl = useAppStore.getState().blocks.find((b) => b.id === tplLegacyPaused.id);
+    expect(deletedLegacyTpl.metadata.status).toBe("ended");
+    expect(deletedLegacyTpl.metadata.isArchived).toBe(true);
+    expect(deletedLegacyTpl.metadata.endDate).toBe(pauseDate);
+    expect(deletedLegacyTpl.metadata.pausedAt).toBeUndefined();
+    expect(getVirtualTasksForDate(afterPauseDate, [deletedLegacyTpl])).toHaveLength(0);
+    expect(getVirtualTasksForDate(today, [deletedLegacyTpl])).toHaveLength(0);
+
+    // 3. checkAndEndExpiredRecurringTasks clamps expired paused templates & self-heals previously-buggy ended ones
+    const expiredPaused = {
+      id: "tpl_expired_paused",
+      pageId: "system-recurring",
+      type: "recurring_template",
+      order: 0,
+      content: { title: "Expired Paused", subtasks: [] },
+      metadata: {
+        status: "paused",
+        pausedAt: pauseDate,
+        pausedRanges: [{ start: pauseDate }],
+        recurrence: "daily",
+        startDate,
+        endDate: daysAgo(1)
+      }
+    };
+    const buggyAlreadyEnded = {
+      id: "tpl_buggy_ended",
+      pageId: "system-recurring",
+      type: "recurring_template",
+      order: 0,
+      content: { title: "Buggy Ended", subtasks: [] },
+      metadata: {
+        status: "ended",
+        pausedAt: pauseDate,
+        pausedRanges: [{ start: pauseDate }],
+        recurrence: "daily",
+        startDate,
+        endDate: today
+      }
+    };
+    await db.blocks.bulkPut([expiredPaused, buggyAlreadyEnded]);
+
+    const checked = await checkAndEndExpiredRecurringTasks([expiredPaused, buggyAlreadyEnded]);
+    const healedExpired = checked.find((b) => b.id === "tpl_expired_paused");
+    const healedBuggy = checked.find((b) => b.id === "tpl_buggy_ended");
+
+    expect(healedExpired.metadata.status).toBe("ended");
+    expect(healedExpired.metadata.endDate).toBe(pauseDate);
+    expect(healedExpired.metadata.pausedAt).toBeUndefined();
+    expect(healedExpired.metadata.pausedRanges).toBeUndefined();
+
+    expect(healedBuggy.metadata.status).toBe("ended");
+    expect(healedBuggy.metadata.endDate).toBe(pauseDate);
+    expect(healedBuggy.metadata.pausedAt).toBeUndefined();
+    expect(healedBuggy.metadata.pausedRanges).toBeUndefined();
+  });
+
+  it("enforces recurring task guards, debounces virtual subtasks, transitions past endDates, and keeps valid selectedTaskId on syncDbUpdates", async () => {
+    await useAppStore.getState().initialize();
+    const today = todayIso();
+    const daysAgo = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() - n);
+      return toLocalDateString(d);
+    };
+    const startDate = daysAgo(5);
+    const yesterday = daysAgo(1);
+    const tomorrow = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return toLocalDateString(d);
+    })();
+
+    // 1. addRepeatedTask with past endDate starts as ended
+    const pastTpl = await useAppStore.getState().addRepeatedTask({
+      title: "Already Ended",
+      recurrence: "daily",
+      startDate,
+      endDate: yesterday
+    });
+    expect(pastTpl.metadata.status).toBe("ended");
+
+    // 2. Active template: complete today -> toggleFailTask refused; ghost/non-occurring date -> no record created
+    const tpl = await useAppStore.getState().addRepeatedTask({
+      title: "Guarded Routine",
+      recurrence: "daily",
+      startDate,
+      subtasks: [{ id: "sub_1", text: "Step 1", completed: false }]
+    });
+
+    // Non-occurring date (before startDate) must not create any record
+    await useAppStore.getState().toggleTask(`virtual_${tpl.id}_${daysAgo(10)}`);
+    await useAppStore.getState().toggleFailTask(`virtual_${tpl.id}_${daysAgo(10)}`);
+    expect(
+      useAppStore
+        .getState()
+        .blocks.some((b) => b.type === "completed_repeat" || b.type === "failed_repeat")
+    ).toBe(false);
+
+    // Subtask text edit on virtual task is debounced (not immediately written to Dexie)
+    const todayVirtualId = `virtual_${tpl.id}_${today}`;
+    await useAppStore.getState().updateSubtask(todayVirtualId, "sub_1", { text: "Updated Step" });
+    const instanceId = `instance_${tpl.id}_${today}`;
+    expect(await db.blocks.get(instanceId)).toBeUndefined();
+    await useAppStore.getState().flushPendingBlockWrites(instanceId);
+    expect((await db.blocks.get(instanceId))?.content?.subtasks?.[0]?.text).toBe("Updated Step");
+
+    // Complete subtask -> auto-completes virtual task -> failing completed virtual task is rejected
+    await useAppStore.getState().updateSubtask(todayVirtualId, "sub_1", { completed: true });
+    await useAppStore.getState().toggleFailTask(todayVirtualId);
+    expect(useAppStore.getState().error).toMatch(/Cannot fail a completed task/i);
+    expect(
+      useAppStore.getState().blocks.some((b) => b.type === "completed_repeat" && b.content?.templateId === tpl.id)
+    ).toBe(true);
+    expect(
+      useAppStore.getState().blocks.some((b) => b.type === "failed_repeat" && b.content?.templateId === tpl.id)
+    ).toBe(false);
+
+    // 3. Legacy paused template: calling pauseRepeatedTask again does NOT overwrite original pausedAt
+    const legacyPaused = await useAppStore.getState().addRepeatedTask({
+      title: "Legacy Already Paused",
+      recurrence: "daily",
+      startDate
+    });
+    await db.blocks.update(legacyPaused.id, {
+      metadata: { ...legacyPaused.metadata, status: "paused", pausedAt: yesterday }
+    });
+    await useAppStore.getState().syncDbUpdates();
+    await useAppStore.getState().pauseRepeatedTask(legacyPaused.id);
+    expect(useAppStore.getState().blocks.find((b) => b.id === legacyPaused.id).metadata.pausedAt).toBe(
+      yesterday
+    );
+
+    // 4. resumeRepeatedTask refuses expired endDate < today (e.g. midnight crossed while session open)
+    useAppStore.setState((s) => ({
+      error: undefined,
+      blocks: s.blocks.map((b) =>
+        b.id === legacyPaused.id
+          ? {
+              ...b,
+              metadata: {
+                ...b.metadata,
+                status: "paused",
+                pausedAt: daysAgo(3),
+                endDate: yesterday
+              }
+            }
+          : b
+      )
+    }));
+    await useAppStore.getState().resumeRepeatedTask(legacyPaused.id);
+    expect(useAppStore.getState().error).toMatch(/End date has already passed/i);
+    expect(useAppStore.getState().blocks.find((b) => b.id === legacyPaused.id).metadata.status).toBe(
+      "paused"
+    );
+
+    // 5. future_only delete keeps valid past selectedTaskId across syncDbUpdates, while clearing future selectedTaskId
+    useAppStore.setState({ selectedTaskId: todayVirtualId });
+    await useAppStore.getState().deleteRepeatedTask(tpl.id, {
+      completed: false,
+      failed: false,
+      due: false
+    });
+    await useAppStore.getState().syncDbUpdates();
+    expect(useAppStore.getState().selectedTaskId).toBe(todayVirtualId);
+
+    const tomorrowVirtualId = `virtual_${tpl.id}_${tomorrow}`;
+    const tpl2 = await useAppStore.getState().addRepeatedTask({
+      title: "Clear Selected",
+      recurrence: "daily",
+      startDate
+    });
+    useAppStore.setState({ selectedTaskId: `virtual_${tpl2.id}_${tomorrow}` });
+    await useAppStore.getState().endRepeatedTask(tpl2.id);
+    expect(useAppStore.getState().selectedTaskId).toBeUndefined();
+
+    // editRepeatedTaskInstance with past endDate transitions immediately to ended
+    const tpl3 = await useAppStore.getState().addRepeatedTask({
+      title: "Edit End Past",
+      recurrence: "daily",
+      startDate
+    });
+    await useAppStore.getState().editRepeatedTaskInstance(tpl3.id, { endDate: yesterday });
+    expect(useAppStore.getState().blocks.find((b) => b.id === tpl3.id).metadata.status).toBe("ended");
+  });
+
+  it("supports skip/unskip, single-day reschedule & notes, future_only split edit with snapshots, and restart/duplicate", async () => {
+    await useAppStore.getState().initialize();
+    const today = todayIso();
+    const daysAgo = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() - n);
+      return toLocalDateString(d);
+    };
+    const daysAhead = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return toLocalDateString(d);
+    };
+
+    const startDate = daysAgo(4);
+    const yesterday = daysAgo(1);
+    const inTwoDays = daysAhead(2);
+
+    const tpl = await useAppStore.getState().addRepeatedTask({
+      title: "Morning Run",
+      recurrence: "daily",
+      startDate,
+      subtasks: [{ id: "sub_run", text: "Warmup", completed: false }]
+    });
+
+    // 1. Complete yesterday (verify snapshot captures "Morning Run")
+    await useAppStore.getState().toggleRepeatedTaskInstance(tpl.id, yesterday);
+    const settledYesterday = useAppStore
+      .getState()
+      .blocks.find((b) => b.id === deterministicRepeatId("done", tpl.id, yesterday));
+    expect(settledYesterday.content.title).toBe("Morning Run");
+
+    // Attempting to skip already-completed yesterday is rejected
+    await useAppStore.getState().skipRepeatedTaskInstance(tpl.id, yesterday);
+    expect(useAppStore.getState().error).toMatch(/Cannot skip a completed or failed task/i);
+
+    // 2. Skip & unskip today
+    const todayVid = `virtual_${tpl.id}_${today}`;
+    useAppStore.setState({ selectedTaskId: todayVid });
+    await useAppStore.getState().skipRepeatedTaskInstance(tpl.id, today);
+    expect(getVirtualTasksForDate(today, useAppStore.getState().blocks)).toHaveLength(0);
+    expect(useAppStore.getState().selectedTaskId).toBeUndefined();
+
+    await useAppStore.getState().unskipRepeatedTaskInstance(tpl.id, today);
+    expect(getVirtualTasksForDate(today, useAppStore.getState().blocks)).toHaveLength(1);
+
+    // 3. Reschedule today's occurrence to +2 days and edit per-occurrence notes
+    await useAppStore.getState().updateVirtualTaskInstance(todayVid, {
+      rescheduledTo: `${inTwoDays}T15:00`
+    });
+    await useAppStore.getState().updateVirtualTaskInstance(todayVid, {
+      notes: "Afternoon shift"
+    });
+    await useAppStore.getState().flushPendingBlockWrites(`instance_${tpl.id}_${today}`);
+
+    expect(getVirtualTasksForDate(today, useAppStore.getState().blocks)).toHaveLength(0);
+    const movedTasks = getVirtualTasksForDate(inTwoDays, useAppStore.getState().blocks);
+    expect(movedTasks).toHaveLength(2);
+    const movedToday = movedTasks.find((t) => t.id === todayVid);
+    expect(movedToday).toBeTruthy();
+    expect(movedToday.content.notes).toBe("Afternoon shift");
+    expect(movedToday.metadata.isRescheduled).toBe(true);
+
+    // Reset reschedule back to original day
+    await useAppStore.getState().updateVirtualTaskInstance(todayVid, { rescheduledTo: "" });
+    expect(getVirtualTasksForDate(today, useAppStore.getState().blocks)).toHaveLength(1);
+
+    // 4. Split edit with applyScope: "future_only"
+    await useAppStore.getState().editRepeatedTaskInstance(tpl.id, {
+      title: "Evening Yoga",
+      recurrence: "weekly",
+      daysOfWeek: [1, 3, 5],
+      applyScope: "future_only"
+    });
+
+    const oldArchived = useAppStore.getState().blocks.find((b) => b.id === tpl.id);
+    expect(oldArchived.metadata.isArchived).toBe(true);
+    expect(oldArchived.metadata.status).toBe("ended");
+    expect(oldArchived.metadata.endDate).toBe(yesterday);
+
+    const successor = useAppStore
+      .getState()
+      .blocks.find(
+        (b) => b.type === "recurring_template" && b.metadata?.supersededTemplateId === tpl.id
+      );
+    expect(successor).toBeTruthy();
+    expect(successor.content.title).toBe("Evening Yoga");
+    expect(successor.metadata.startDate).toBe(today);
+    expect(successor.metadata.daysOfWeek).toEqual([1, 3, 5]);
+    expect(successor.metadata.status).toBe("active");
+
+    // Past completion still preserves original snapshotted title
+    const doneTasks = getVirtualTasksForFilter("done", useAppStore.getState().blocks);
+    expect(doneTasks.find((t) => t.id === `virtual_${tpl.id}_${yesterday}`).content.title).toBe(
+      "Morning Run"
+    );
+
+    // 5. Duplicate & Restart
+    const dup = await useAppStore.getState().duplicateRepeatedTask(successor.id);
+    expect(dup.content.title).toBe("Evening Yoga (Copy)");
+    expect(dup.metadata.status).toBe("active");
+    expect(dup.metadata.startDate).toBe(today);
+    expect(dup.metadata.daysOfWeek).toEqual([1, 3, 5]);
+
+    await useAppStore.getState().endRepeatedTask(successor.id);
+    const restarted = await useAppStore.getState().restartRepeatedTask(successor.id);
+    expect(restarted.content.title).toBe("Evening Yoga");
+    expect(restarted.metadata.status).toBe("active");
+    expect(restarted.metadata.restartedFromId).toBe(successor.id);
+    expect(restarted.metadata.endDate).toBeUndefined();
   });
 });

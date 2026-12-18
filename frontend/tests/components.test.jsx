@@ -10,8 +10,10 @@ import { UnarchivePageModal } from "../src/components/modals/UnarchivePageModal"
 import { SyncStatusIndicator } from "../src/components/sync/SyncStatusIndicator";
 import { Checkbox } from "../src/components/ui/Checkbox";
 import { ContextMenu } from "../src/components/ui/ContextMenu";
+import { CalendarView } from "../src/components/views/CalendarView";
 import { clearLocalWorkspaceData } from "../src/db/schema";
 import { useAppStore } from "../src/store/useAppStore";
+import { formatShortDate, todayIso } from "../src/utils/date";
 
 function setNativeValue(element, value) {
   const proto =
@@ -408,5 +410,272 @@ describe("UI Components & Modals", () => {
     expect(container.textContent).not.toContain("NaN");
     expect(container.textContent).toContain("Scheduled for cleanup");
     expect(container.textContent).not.toMatch(/\bSection\b/);
+  });
+
+  it("RecurringTasksModal shows pause date on Paused tab, sets error on invalid endDate, and CalendarView preserves selectedDay recurring tasks across month switches", async () => {
+    const today = todayIso();
+    const pausedTpl = {
+      id: "tpl_ui_paused",
+      type: "recurring_template",
+      content: { title: "Paused Yoga", notes: "", subtasks: [] },
+      metadata: {
+        status: "paused",
+        priority: "medium",
+        recurrence: "daily",
+        startDate: "2026-01-01",
+        pausedAt: "2026-04-05",
+        pausedRanges: [{ start: "2026-04-05" }]
+      }
+    };
+    const activeTpl = {
+      id: "tpl_ui_active",
+      type: "recurring_template",
+      content: { title: "Daily Standup", notes: "", subtasks: [] },
+      metadata: {
+        status: "active",
+        priority: "high",
+        recurrence: "daily",
+        startDate: "2026-01-01"
+      }
+    };
+
+    useAppStore.setState({ blocks: [pausedTpl, activeTpl], pages: [] });
+
+    await act(async () => {
+      root.render(
+        <div>
+          <RecurringTasksModal onClose={() => {}} />
+          <CalendarView />
+        </div>
+      );
+    });
+
+    // Switch to Paused tab and verify "Paused <date>" badge is rendered
+    const pausedTabBtn = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.trim().toLowerCase().startsWith("paused")
+    );
+    expect(pausedTabBtn).toBeTruthy();
+    await act(async () => {
+      pausedTabBtn.click();
+    });
+    expect(container.textContent).toContain(`Paused ${formatShortDate("2026-04-05")}`);
+
+    // Open Create form, enter earlier endDate than startDate, and confirm setError is used
+    const activeTabBtn = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.trim().toLowerCase().startsWith("active")
+    );
+    await act(async () => {
+      activeTabBtn.click();
+    });
+    const createBtn = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.includes("Create New Repeating Task")
+    );
+    await act(async () => {
+      createBtn.click();
+    });
+    const titleInput = container.querySelector('input[placeholder*="Work out"]');
+    const dateInputs = container.querySelectorAll('input[type="date"]');
+    await act(async () => {
+      setNativeValue(titleInput, "Bad Range");
+      titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+      setNativeValue(dateInputs[0], "2026-05-10");
+      dateInputs[0].dispatchEvent(new Event("change", { bubbles: true }));
+      setNativeValue(dateInputs[1], "2026-05-01");
+      dateInputs[1].dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const form = container.querySelector("form");
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(useAppStore.getState().error).toMatch(/End date cannot be earlier/i);
+
+    // CalendarView: navigate 2 months forward while selectedDay remains today -> Daily Standup still appears in aside
+    expect(container.textContent).toContain("Daily Standup");
+    const nextMonthBtn = container.querySelector("div.calendar-header button:last-child");
+    expect(nextMonthBtn).toBeTruthy();
+    await act(async () => {
+      nextMonthBtn.click();
+      nextMonthBtn.click();
+    });
+    expect(container.textContent).toContain(formatShortDate(today));
+    expect(container.textContent).toContain("Daily Standup");
+  });
+
+  it("RecurringTasksModal renders tab counts, stats, weekday chips, Next preview, Restart/Duplicate/Delete, and TaskDetailPanel Skip/Reschedule", async () => {
+    const today = todayIso();
+    const dAgo = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() - n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+
+    const addSpy = vi.fn(async () => {});
+    const restartSpy = vi.fn(async () => {});
+    const dupSpy = vi.fn(async () => {});
+    const skipSpy = vi.fn(async () => {});
+    const reschedSpy = vi.fn(async () => {});
+
+    const activeTpl = {
+      id: "tpl_feat_active",
+      type: "recurring_template",
+      content: { title: "Read Book", notes: "", subtasks: [] },
+      metadata: {
+        status: "active",
+        priority: "medium",
+        recurrence: "daily",
+        startDate: dAgo(3)
+      }
+    };
+    const pausedTpl = {
+      id: "tpl_feat_paused",
+      type: "recurring_template",
+      content: { title: "Paused Swim", notes: "", subtasks: [] },
+      metadata: {
+        status: "paused",
+        priority: "low",
+        recurrence: "daily",
+        startDate: dAgo(5),
+        pausedAt: dAgo(2),
+        pausedRanges: [{ start: dAgo(2) }]
+      }
+    };
+    const endedTpl = {
+      id: "tpl_feat_ended",
+      type: "recurring_template",
+      content: { title: "Old Sprint", notes: "", subtasks: [] },
+      metadata: {
+        status: "ended",
+        priority: "high",
+        recurrence: "daily",
+        startDate: dAgo(10),
+        endDate: dAgo(1)
+      }
+    };
+    const doneYesterday = {
+      id: `repeat_done_tpl_feat_active_${dAgo(1)}`,
+      type: "completed_repeat",
+      content: { templateId: "tpl_feat_active" },
+      metadata: { completedDate: dAgo(1), completedAt: `${dAgo(1)}T09:00:00.000Z` }
+    };
+
+    useAppStore.setState({
+      blocks: [activeTpl, pausedTpl, endedTpl, doneYesterday],
+      selectedTaskId: `virtual_tpl_feat_active_${today}`,
+      addRepeatedTask: addSpy,
+      restartRepeatedTask: restartSpy,
+      duplicateRepeatedTask: dupSpy,
+      skipRepeatedTaskInstance: skipSpy,
+      updateVirtualTaskInstance: reschedSpy
+    });
+
+    await act(async () => {
+      root.render(
+        <div>
+          <RecurringTasksModal onClose={() => {}} />
+          <TaskDetailPanel />
+        </div>
+      );
+    });
+
+    // Tab counts & stats
+    expect(container.textContent).toContain("active (1)");
+    expect(container.textContent).toContain("paused (1)");
+    expect(container.textContent).toContain("ended (1)");
+    expect(container.textContent).toContain("1d streak");
+    expect(container.textContent).toContain("1 done");
+
+    // Duplicate on Active tab & verify split-edit checkbox appears when editing a template with startDate < today
+    const dupBtn = container.querySelector('button[title="Duplicate schedule"]');
+    expect(dupBtn).toBeTruthy();
+    await act(async () => {
+      dupBtn.click();
+    });
+    expect(dupSpy).toHaveBeenCalledWith("tpl_feat_active");
+
+    const editBtn = container.querySelector('button[title="Edit template"]');
+    expect(editBtn).toBeTruthy();
+    await act(async () => {
+      editBtn.click();
+    });
+    expect(container.textContent).toContain("Apply changes to future occurrences only");
+    await act(async () => {
+      [...container.querySelectorAll("button")].find((b) => b.textContent.includes("Back")).click();
+    });
+
+    // Delete button directly on Paused tab
+    const pausedTab = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.trim().toLowerCase().startsWith("paused")
+    );
+    await act(async () => {
+      pausedTab.click();
+    });
+    expect(container.querySelector('button[title="Delete schedule"]')).toBeTruthy();
+
+    // Restart on Ended tab
+    const endedTab = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.trim().toLowerCase().startsWith("ended")
+    );
+    await act(async () => {
+      endedTab.click();
+    });
+    const restartBtn = container.querySelector('button[title="Restart schedule"]');
+    expect(restartBtn).toBeTruthy();
+    await act(async () => {
+      restartBtn.click();
+    });
+    expect(restartSpy).toHaveBeenCalledWith("tpl_feat_ended");
+
+    // TaskDetailPanel Skip & Notes/Date editable for virtual task
+    const skipBtn = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent.trim() === "Skip"
+    );
+    expect(skipBtn).toBeTruthy();
+    await act(async () => {
+      skipBtn.click();
+    });
+    expect(skipSpy).toHaveBeenCalledWith("tpl_feat_active", today);
+
+    const panelDateInput = container.querySelector('input[aria-label="Occurrence Date / Time"]');
+    expect(panelDateInput).toBeTruthy();
+    expect(panelDateInput.disabled).toBe(false);
+
+    // Create weekly Mon/Wed/Fri schedule & inspect Next occurrences preview
+    const activeTab = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.trim().toLowerCase().startsWith("active")
+    );
+    await act(async () => {
+      activeTab.click();
+    });
+    await act(async () => {
+      [...container.querySelectorAll("button")]
+        .find((b) => b.textContent.includes("Create New Repeating Task"))
+        .click();
+    });
+
+    const titleInput = container.querySelector('input[placeholder*="Work out"]');
+    const scheduleSelect = container.querySelectorAll("select")[1];
+    await act(async () => {
+      setNativeValue(titleInput, "MWF Workout");
+      titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+      setNativeValue(scheduleSelect, "weekly");
+      scheduleSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.textContent).toContain("Next occurrences");
+
+    await act(async () => {
+      container.querySelector('button[aria-label="Monday"]').click();
+      container.querySelector('button[aria-label="Wednesday"]').click();
+      container.querySelector('button[aria-label="Friday"]').click();
+    });
+    expect(container.querySelector('button[aria-label="Monday"]').getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+
+    const form = container.querySelector("form");
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(addSpy).toHaveBeenCalledTimes(1);
+    expect(addSpy.mock.calls[0][0].daysOfWeek).toEqual([1, 3, 5]);
   });
 });

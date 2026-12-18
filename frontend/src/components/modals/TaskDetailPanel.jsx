@@ -1,11 +1,11 @@
-import { Check, Trash2, Workflow, X, XCircle } from "lucide-react";
+import { Check, RotateCcw, SkipForward, Trash2, Workflow, X, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
-import { toInputDate } from "../../utils/date";
+import { formatShortDate, toInputDate } from "../../utils/date";
 import { getArchivedPageIds } from "../../utils/helpers";
 import { IconButton, Checkbox } from "../ui";
-import { getVirtualTasksForDate } from "../../utils/recurrence";
+import { getVirtualTaskById } from "../../utils/recurrence";
 import { parseVirtualTaskId } from "../../store/storeHelpers";
 
 function createsDependencyCycle(taskId, candidateId, depsByTaskId) {
@@ -31,7 +31,23 @@ function createsDependencyCycle(taskId, candidateId, depsByTaskId) {
 }
 
 export function TaskDetailPanel() {
-  const { addSubtask, blocks, deleteBlock, deleteSubtask, pages, selectedTaskId, setActivePage, setSelectedTask, setTaskDependencies, toggleTask, toggleFailTask, updateSubtask, updateTask } = useAppStore(
+  const {
+    addSubtask,
+    blocks,
+    deleteBlock,
+    deleteSubtask,
+    pages,
+    selectedTaskId,
+    setActivePage,
+    setSelectedTask,
+    setTaskDependencies,
+    skipRepeatedTaskInstance,
+    toggleTask,
+    toggleFailTask,
+    updateSubtask,
+    updateTask,
+    updateVirtualTaskInstance
+  } = useAppStore(
     useShallow((state) => ({
       addSubtask: state.addSubtask,
       blocks: state.blocks,
@@ -42,10 +58,12 @@ export function TaskDetailPanel() {
       setActivePage: state.setActivePage,
       setSelectedTask: state.setSelectedTask,
       setTaskDependencies: state.setTaskDependencies,
+      skipRepeatedTaskInstance: state.skipRepeatedTaskInstance,
       toggleTask: state.toggleTask,
       toggleFailTask: state.toggleFailTask,
       updateSubtask: state.updateSubtask,
-      updateTask: state.updateTask
+      updateTask: state.updateTask,
+      updateVirtualTaskInstance: state.updateVirtualTaskInstance
     }))
   );
   const panelRef = useRef(null);
@@ -75,11 +93,10 @@ export function TaskDetailPanel() {
 
   const { task, isVirtual } = useMemo(() => {
     if (!selectedTaskId) return { task: null, isVirtual: false };
-    if (selectedTaskId.startsWith("virtual_")) {
-      const { dateStr } = parseVirtualTaskId(selectedTaskId);
-      const virtualTasks = getVirtualTasksForDate(dateStr, blocks);
+    const parsed = parseVirtualTaskId(selectedTaskId);
+    if (parsed.isVirtual && parsed.dateStr) {
       return {
-        task: virtualTasks.find((t) => t.id === selectedTaskId) || null,
+        task: getVirtualTaskById(selectedTaskId, blocks),
         isVirtual: true
       };
     }
@@ -146,9 +163,14 @@ export function TaskDetailPanel() {
         <label className="grid gap-1 text-sm font-black">
           Notes
           <textarea 
-            disabled={isVirtual} 
-            className="nb-textarea w-full min-h-24 px-3 py-2 font-bold disabled:opacity-85" 
-            onChange={(event) => void updateTask(task.id, { notes: event.target.value })} 
+            className="nb-textarea w-full min-h-24 px-3 py-2 font-bold" 
+            onChange={(event) => {
+              if (isVirtual) {
+                void updateVirtualTaskInstance(task.id, { notes: event.target.value });
+              } else {
+                void updateTask(task.id, { notes: event.target.value });
+              }
+            }} 
             value={task.content.notes ?? ""} 
           />
         </label>
@@ -165,16 +187,36 @@ export function TaskDetailPanel() {
             <option value="low">Low</option>
           </select>
         </label>
-        <label className="grid gap-1 text-sm font-black">
-          Deadline
+        <div className="grid gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-black">
+              {isVirtual ? "Occurrence Date / Time" : "Deadline"}
+            </span>
+            {isVirtual && task.metadata.isRescheduled && (
+              <button
+                className="inline-flex items-center gap-1 text-xs font-black text-amber-700 hover:underline dark:text-amber-400"
+                onClick={() => void updateVirtualTaskInstance(task.id, { rescheduledTo: "" })}
+                title="Reset to original scheduled date"
+                type="button"
+              >
+                <RotateCcw size={12} /> Reset ({formatShortDate(task.metadata.rescheduledFrom)})
+              </button>
+            )}
+          </div>
           <input 
-            disabled={isVirtual} 
-            className="nb-input w-full px-3 py-2 font-bold disabled:opacity-85" 
-            onChange={(event) => void updateTask(task.id, { deadline: event.target.value })} 
+            aria-label={isVirtual ? "Occurrence Date / Time" : "Deadline"}
+            className="nb-input w-full px-3 py-2 font-bold" 
+            onChange={(event) => {
+              if (isVirtual) {
+                void updateVirtualTaskInstance(task.id, { rescheduledTo: event.target.value });
+              } else {
+                void updateTask(task.id, { deadline: event.target.value });
+              }
+            }} 
             type="datetime-local" 
             value={toInputDate(task.metadata.deadline)} 
           />
-        </label>
+        </div>
 
         {!isVirtual && (
           <label className="grid gap-1 text-sm font-black">
@@ -251,10 +293,25 @@ export function TaskDetailPanel() {
           </section>
         )}
         
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button className="nb-button action flex-1" onClick={() => void toggleTask(task.id)} type="button"><Check size={16} />{task.metadata.completed ? "Mark Open" : "Mark Complete"}</button>
           {(!task.metadata.completed || task.metadata.failed) && (
             <button className="nb-button flex-1" onClick={() => void toggleFailTask(task.id)} type="button"><XCircle size={16} />{task.metadata.failed ? "Unfail Task" : "Fail Task"}</button>
+          )}
+          {isVirtual && !task.metadata.completed && !task.metadata.failed && (
+            <button
+              className="nb-button flex-1"
+              onClick={() => {
+                const { templateId, dateStr } = parseVirtualTaskId(task.id);
+                if (templateId && dateStr) {
+                  void skipRepeatedTaskInstance(templateId, dateStr);
+                }
+              }}
+              title="Skip this occurrence without failing"
+              type="button"
+            >
+              <SkipForward size={16} /> Skip
+            </button>
           )}
         </div>
         {!isVirtual && (

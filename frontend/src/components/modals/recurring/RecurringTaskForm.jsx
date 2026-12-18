@@ -1,4 +1,17 @@
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2 } from "lucide-react";
+import { clsx } from "clsx";
+import { formatShortDate, todayIso } from "../../../utils/date";
+import { getNextOccurrences } from "../../../utils/recurrence";
+
+const WEEKDAY_OPTIONS = [
+  { value: 0, short: "Sun", label: "Sunday" },
+  { value: 1, short: "Mon", label: "Monday" },
+  { value: 2, short: "Tue", label: "Tuesday" },
+  { value: 3, short: "Wed", label: "Wednesday" },
+  { value: 4, short: "Thu", label: "Thursday" },
+  { value: 5, short: "Fri", label: "Friday" },
+  { value: 6, short: "Sat", label: "Saturday" }
+];
 
 export function RecurringTaskForm({
   isEditing,
@@ -15,6 +28,8 @@ export function RecurringTaskForm({
   onCustomIntervalBlur,
   customUnit,
   onCustomUnitChange,
+  daysOfWeek = [],
+  onToggleDayOfWeek,
   startDate,
   onStartDateChange,
   endDate,
@@ -25,9 +40,28 @@ export function RecurringTaskForm({
   onAddSubtask,
   onUpdateSubtask,
   onDeleteSubtask,
+  canSplitFutureOnly = false,
+  applyFutureOnly = false,
+  onApplyFutureOnlyChange,
   onCancel,
   onSubmit
 }) {
+  const showWeekdayPicker =
+    recurrence === "weekly" || (recurrence === "custom" && customUnit === "weeks");
+
+  const parsedInterval = parseInt(customInterval, 10);
+  const previewDates = getNextOccurrences(
+    {
+      recurrence,
+      customInterval: Number.isFinite(parsedInterval) && parsedInterval >= 1 ? parsedInterval : 1,
+      customUnit,
+      daysOfWeek,
+      startDate: startDate || todayIso(),
+      endDate: endDate || undefined
+    },
+    3
+  );
+
   return (
     <form id="recurring-form" onSubmit={onSubmit} className="grid gap-4">
       <label className="grid gap-1 text-sm font-black">
@@ -111,6 +145,37 @@ export function RecurringTaskForm({
         </div>
       )}
 
+      {showWeekdayPicker && (
+        <div className="grid gap-1.5">
+          <span className="text-xs font-black uppercase tracking-wide text-stone-600 dark:text-[#7a7670]">
+            Repeat On Days (optional)
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {WEEKDAY_OPTIONS.map((day) => {
+              const selected = daysOfWeek.includes(day.value);
+              return (
+                <button
+                  key={day.value}
+                  aria-label={day.label}
+                  aria-pressed={selected}
+                  className={clsx(
+                    "px-2.5 py-1 rounded-md border-2 border-black text-xs font-black transition-all dark:border-[#1e232a]",
+                    selected
+                      ? "bg-[#ffdc4a] text-black shadow-[2px_2px_0_#111] dark:bg-[#523600] dark:text-[#ffdc4a]"
+                      : "bg-white text-stone-600 hover:bg-stone-100 dark:bg-[#12151a] dark:text-[#7a7670]"
+                  )}
+                  onClick={() => onToggleDayOfWeek?.(day.value)}
+                  title={day.label}
+                  type="button"
+                >
+                  {day.short}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
         <label className="grid gap-1 text-sm font-black">
           Starts On
@@ -145,6 +210,28 @@ export function RecurringTaskForm({
             value={deadlineTime}
           />
         </label>
+      </div>
+
+      <div className="rounded-lg border-2 border-dashed border-black bg-stone-50 p-3 dark:border-[#1e232a] dark:bg-[#12151a]">
+        <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-stone-600 dark:text-[#7a7670] mb-1.5">
+          <Calendar size={12} /> Next occurrences
+        </div>
+        {previewDates.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {previewDates.map((d) => (
+              <span
+                key={d}
+                className="rounded-md border border-black bg-white px-2 py-0.5 text-xs font-black dark:border-[#1e232a] dark:bg-[#0c0e11]"
+              >
+                {formatShortDate(d)}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs font-bold text-stone-500 dark:text-[#7a7670]">
+            No upcoming occurrences in this date range.
+          </p>
+        )}
       </div>
 
       <div className="grid gap-2 border-t-2 border-dashed border-black dark:border-[#1e232a] pt-4 mt-2">
@@ -187,6 +274,17 @@ export function RecurringTaskForm({
           )}
         </div>
       </div>
+
+      {isEditing && canSplitFutureOnly && (
+        <label className="flex items-center gap-2 rounded-lg border-2 border-black bg-[#fff7e8] px-3 py-2 text-xs font-black cursor-pointer dark:border-[#1e232a] dark:bg-[#12151a]">
+          <input
+            type="checkbox"
+            checked={applyFutureOnly}
+            onChange={(e) => onApplyFutureOnlyChange?.(e.target.checked)}
+          />
+          <span>Apply changes to future occurrences only (keep past history)</span>
+        </label>
+      )}
 
       <div className="mt-4 flex gap-2 pt-4 border-t-2 border-dashed border-stone-200 dark:border-[#1e232a]">
         <button className="nb-button flex-1" onClick={onCancel} type="button">

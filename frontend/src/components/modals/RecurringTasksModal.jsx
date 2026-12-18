@@ -3,7 +3,12 @@ import { Repeat, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { createId } from "../../store/storeHelpers";
-import { todayIso } from "../../utils/date";
+import { todayIso, toDateInput } from "../../utils/date";
+import {
+  getTemplateStats,
+  indexRecurringBlocks,
+  normalizeDaysOfWeek
+} from "../../utils/recurrence";
 import { RecurringTaskDeleteDialog } from "./recurring/RecurringTaskDeleteDialog";
 import { RecurringTaskForm } from "./recurring/RecurringTaskForm";
 import { RecurringTaskList } from "./recurring/RecurringTaskList";
@@ -17,9 +22,11 @@ export function RecurringTasksModal({ onClose }) {
     pauseRepeatedTask,
     resumeRepeatedTask,
     endRepeatedTask,
+    restartRepeatedTask,
+    duplicateRepeatedTask,
     editingRepeatedTaskId,
     setEditingRepeatedTaskId,
-    setNotification
+    setError
   } = useAppStore(
     useShallow((state) => ({
       blocks: state.blocks,
@@ -29,23 +36,37 @@ export function RecurringTasksModal({ onClose }) {
       pauseRepeatedTask: state.pauseRepeatedTask,
       resumeRepeatedTask: state.resumeRepeatedTask,
       endRepeatedTask: state.endRepeatedTask,
+      restartRepeatedTask: state.restartRepeatedTask,
+      duplicateRepeatedTask: state.duplicateRepeatedTask,
       editingRepeatedTaskId: state.editingRepeatedTaskId,
       setEditingRepeatedTaskId: state.setEditingRepeatedTaskId,
-      setNotification: state.setNotification
+      setError: state.setError
     }))
   );
 
   const [activeTab, setActiveTab] = useState("active");
 
-  const templates = useMemo(
-    () =>
-      blocks.filter((b) => {
-        if (b.type !== "recurring_template" || b.deleted || b.metadata?.isArchived) return false;
-        const status = b.metadata?.status || "active";
-        return status === activeTab;
-      }),
-    [blocks, activeTab]
-  );
+  const { tabCounts, templates } = useMemo(() => {
+    const counts = { active: 0, paused: 0, ended: 0 };
+    const filtered = [];
+    for (const b of blocks) {
+      if (b.type !== "recurring_template" || b.deleted || b.metadata?.isArchived) continue;
+      const status = b.metadata?.status || "active";
+      if (status in counts) counts[status] += 1;
+      if (status === activeTab) filtered.push(b);
+    }
+    return { tabCounts: counts, templates: filtered };
+  }, [blocks, activeTab]);
+
+  const indexedRecurring = useMemo(() => indexRecurringBlocks(blocks), [blocks]);
+
+  const statsByTemplateId = useMemo(() => {
+    const map = {};
+    for (const tpl of templates) {
+      map[tpl.id] = getTemplateStats(tpl, blocks, indexedRecurring);
+    }
+    return map;
+  }, [templates, blocks, indexedRecurring]);
 
   // Form states
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -55,10 +76,12 @@ export function RecurringTasksModal({ onClose }) {
   const [recurrence, setRecurrence] = useState("daily");
   const [customInterval, setCustomInterval] = useState("1");
   const [customUnit, setCustomUnit] = useState("days");
+  const [daysOfWeek, setDaysOfWeek] = useState([]);
   const [startDate, setStartDate] = useState(todayIso());
   const [endDate, setEndDate] = useState("");
   const [deadlineTime, setDeadlineTime] = useState("");
   const [subtasks, setSubtasks] = useState([]);
+  const [applyFutureOnly, setApplyFutureOnly] = useState(false);
 
   // Delete modal states
   const [deletingTemplateId, setDeletingTemplateId] = useState(null);
@@ -68,6 +91,19 @@ export function RecurringTasksModal({ onClose }) {
   // blocks updates never overwrite in-progress user edits.
   const hydratedEditIdRef = useRef(null);
 
+  const editingTemplate = useMemo(
+    () =>
+      editingRepeatedTaskId
+        ? blocks.find((t) => t.id === editingRepeatedTaskId && t.type === "recurring_template")
+        : null,
+    [editingRepeatedTaskId, blocks]
+  );
+
+  const canSplitFutureOnly = Boolean(
+    editingTemplate?.metadata?.startDate &&
+      toDateInput(editingTemplate.metadata.startDate) < todayIso()
+  );
+
   const resetFormFields = () => {
     setTitle("");
     setNotes("");
@@ -75,10 +111,12 @@ export function RecurringTasksModal({ onClose }) {
     setRecurrence("daily");
     setCustomInterval("1");
     setCustomUnit("days");
+    setDaysOfWeek([]);
     setStartDate(todayIso());
     setEndDate("");
     setDeadlineTime("");
     setSubtasks([]);
+    setApplyFutureOnly(false);
   };
 
   useEffect(() => {
@@ -108,10 +146,16 @@ export function RecurringTasksModal({ onClose }) {
     setRecurrence(template.metadata?.recurrence || "daily");
     setCustomInterval(String(Math.max(1, Number(template.metadata?.customInterval || 1))));
     setCustomUnit(template.metadata?.customUnit || "days");
-    setStartDate(template.metadata?.startDate || todayIso());
-    setEndDate(template.metadata?.endDate || "");
+    setDaysOfWeek(normalizeDaysOfWeek(template.metadata?.daysOfWeek) || []);
+    setStartDate(
+      template.metadata?.startDate
+        ? toDateInput(template.metadata.startDate) || todayIso()
+        : todayIso()
+    );
+    setEndDate(template.metadata?.endDate ? toDateInput(template.metadata.endDate) : "");
     setDeadlineTime(template.metadata?.deadlineTime || "");
-    setSubtasks(template.content?.subtasks || []);
+    setSubtasks((template.content?.subtasks || []).map((s) => ({ ...s })));
+    setApplyFutureOnly(false);
     setIsFormOpen(true);
   }, [editingRepeatedTaskId, blocks]);
 
@@ -127,6 +171,14 @@ export function RecurringTasksModal({ onClose }) {
     setIsFormOpen(false);
     setEditingRepeatedTaskId(null);
     resetFormFields();
+  };
+
+  const handleToggleDayOfWeek = (dayVal) => {
+    setDaysOfWeek((prev) =>
+      prev.includes(dayVal)
+        ? prev.filter((d) => d !== dayVal)
+        : [...prev, dayVal].sort((a, b) => a - b)
+    );
   };
 
   const handleAddSubtask = () => {
@@ -150,13 +202,27 @@ export function RecurringTasksModal({ onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim()) {
+      setError("Please enter a task title.");
+      return;
+    }
     if (endDate && startDate && endDate < startDate) {
-      setNotification("End date cannot be earlier than start date.");
+      setError("End date cannot be earlier than start date.");
       return;
     }
 
+    const cleanSubtasks = subtasks
+      .map((s) => ({
+        id: s.id || createId("subtask"),
+        text: (s.text || "").trim(),
+        completed: false
+      }))
+      .filter((s) => s.text.length > 0);
+
     const intervalValue = recurrence === "custom" ? clampCustomInterval() : undefined;
+    const supportsDaysOfWeek =
+      recurrence === "weekly" || (recurrence === "custom" && customUnit === "weeks");
+
     const taskData = {
       title: title.trim(),
       notes: notes.trim(),
@@ -164,10 +230,14 @@ export function RecurringTasksModal({ onClose }) {
       recurrence,
       customInterval: intervalValue,
       customUnit: recurrence === "custom" ? customUnit : undefined,
+      daysOfWeek: supportsDaysOfWeek ? daysOfWeek : undefined,
       startDate,
       endDate: endDate || null,
       deadlineTime: deadlineTime || null,
-      subtasks
+      subtasks: cleanSubtasks,
+      ...(editingRepeatedTaskId && canSplitFutureOnly && applyFutureOnly
+        ? { applyScope: "future_only" }
+        : {})
     };
 
     if (editingRepeatedTaskId) {
@@ -232,6 +302,8 @@ export function RecurringTasksModal({ onClose }) {
             onCustomIntervalBlur={clampCustomInterval}
             customUnit={customUnit}
             onCustomUnitChange={setCustomUnit}
+            daysOfWeek={daysOfWeek}
+            onToggleDayOfWeek={handleToggleDayOfWeek}
             startDate={startDate}
             onStartDateChange={setStartDate}
             endDate={endDate}
@@ -242,6 +314,9 @@ export function RecurringTasksModal({ onClose }) {
             onAddSubtask={handleAddSubtask}
             onUpdateSubtask={handleUpdateSubtask}
             onDeleteSubtask={handleDeleteSubtask}
+            canSplitFutureOnly={canSplitFutureOnly}
+            applyFutureOnly={applyFutureOnly}
+            onApplyFutureOnlyChange={setApplyFutureOnly}
             onCancel={handleCloseForm}
             onSubmit={handleSubmit}
           />
@@ -249,12 +324,16 @@ export function RecurringTasksModal({ onClose }) {
           <RecurringTaskList
             activeTab={activeTab}
             onTabChange={setActiveTab}
+            tabCounts={tabCounts}
             templates={templates}
+            statsByTemplateId={statsByTemplateId}
             onCreate={handleOpenCreate}
             onEdit={(id) => setEditingRepeatedTaskId(id)}
+            onDuplicate={(id) => void duplicateRepeatedTask(id)}
             onPause={(id) => void pauseRepeatedTask(id)}
             onResume={(id) => void resumeRepeatedTask(id)}
             onEnd={(id) => void endRepeatedTask(id)}
+            onRestart={(id) => void restartRepeatedTask(id)}
             onDelete={handleOpenDelete}
           />
         )}

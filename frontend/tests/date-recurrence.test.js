@@ -10,11 +10,17 @@ import {
 } from "../src/utils/date";
 import {
   deterministicRepeatId,
+  finalizePausedRangesForEnd,
+  getEffectivePauseDate,
   getHistoryVirtualTasks,
+  getNextOccurrences,
   getRecurrenceLabel,
+  getTemplateStats,
+  getVirtualTaskById,
   getVirtualTasksForDate,
   getVirtualTasksForFilter,
-  indexRecurringBlocks
+  indexRecurringBlocks,
+  resolveRecurringEndDate
 } from "../src/utils/recurrence";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -209,5 +215,276 @@ describe("Recurrence engine (Findings #17, #20, #30, #33)", () => {
     expect(getRecurrenceLabel({ recurrence: "monthly", startDate: "2026-05-21" })).toBe(
       "Monthly on the 21st"
     );
+  });
+
+  it("resolves effective pause/end dates and suppresses post-pause dates on legacy ended records", () => {
+    expect(
+      getEffectivePauseDate({
+        status: "paused",
+        pausedAt: "2026-04-02",
+        pausedRanges: [{ start: "2026-04-03" }]
+      })
+    ).toBe("2026-04-03");
+    expect(getEffectivePauseDate({ status: "paused", pausedAt: "2026-04-02" })).toBe("2026-04-02");
+    expect(
+      getEffectivePauseDate({
+        status: "active",
+        pausedRanges: [{ start: "2026-04-01", end: "2026-04-03" }]
+      })
+    ).toBeNull();
+
+    expect(
+      resolveRecurringEndDate(
+        { status: "paused", pausedRanges: [{ start: "2026-04-05" }], endDate: "2026-04-20" },
+        "2026-04-12"
+      )
+    ).toBe("2026-04-05");
+    expect(
+      resolveRecurringEndDate(
+        { status: "paused", pausedRanges: [{ start: "2026-04-05" }], endDate: "2026-04-02" },
+        "2026-04-12"
+      )
+    ).toBe("2026-04-02");
+    expect(
+      resolveRecurringEndDate(
+        { status: "active", pausedRanges: [{ start: "2026-04-01", end: "2026-04-04" }] },
+        "2026-04-12"
+      )
+    ).toBe("2026-04-12");
+
+    expect(finalizePausedRangesForEnd([{ start: "2026-04-05" }])).toBeUndefined();
+    expect(
+      finalizePausedRangesForEnd([
+        { start: "2026-04-01", end: "2026-04-03" },
+        { start: "2026-04-05" }
+      ])
+    ).toEqual([{ start: "2026-04-01", end: "2026-04-03" }]);
+
+    const legacyEndedWithPause = {
+      id: "tpl_legacy_ended_pause",
+      type: "recurring_template",
+      content: { title: "Legacy Ended", subtasks: [] },
+      metadata: {
+        status: "ended",
+        pausedAt: "2026-04-03",
+        endDate: "2026-04-10",
+        recurrence: "daily",
+        startDate: "2026-04-01"
+      }
+    };
+    expect(getVirtualTasksForDate("2026-04-03", [legacyEndedWithPause])).toHaveLength(1);
+    expect(getVirtualTasksForDate("2026-04-04", [legacyEndedWithPause])).toHaveLength(0);
+    expect(getVirtualTasksForDate("2026-04-10", [legacyEndedWithPause])).toHaveLength(0);
+  });
+
+  it("reconciles conflicting completed_repeat and failed_repeat by timestamp, supports early future completions in history, handles DST intervals, and rejects malformed dates", () => {
+    const template = {
+      id: "tpl_conflict",
+      type: "recurring_template",
+      content: { title: "Conflict Check", subtasks: [] },
+      metadata: {
+        status: "active",
+        recurrence: "custom",
+        customInterval: 2,
+        customUnit: "days",
+        startDate: "2026-03-01"
+      }
+    };
+    const comp = {
+      id: deterministicRepeatId("done", "tpl_conflict", "2026-03-09"),
+      type: "completed_repeat",
+      content: { templateId: "tpl_conflict" },
+      metadata: {
+        completedDate: "2026-03-09",
+        completedAt: "2026-03-09T10:00:00.000Z",
+        updatedAt: "2026-03-09T10:00:00.000Z"
+      }
+    };
+    const newerFail = {
+      id: deterministicRepeatId("fail", "tpl_conflict", "2026-03-09"),
+      type: "failed_repeat",
+      content: { templateId: "tpl_conflict" },
+      metadata: {
+        failedDate: "2026-03-09",
+        failedAt: "2026-03-09T12:00:00.000Z",
+        updatedAt: "2026-03-09T12:00:00.000Z"
+      }
+    };
+
+    const indexed = indexRecurringBlocks([template, comp, newerFail]);
+    expect(indexed.completions).toHaveLength(0);
+    expect(indexed.failures).toHaveLength(1);
+
+    const dayTasks = getVirtualTasksForDate("2026-03-09", [template, comp, newerFail], indexed);
+    expect(dayTasks).toHaveLength(1);
+    expect(dayTasks[0].metadata.failed).toBe(true);
+    expect(dayTasks[0].metadata.completed).toBe(false);
+
+    const allFilter = getVirtualTasksForFilter("all", [template, comp, newerFail], indexed);
+    const ids = allFilter.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    // DST boundary (March & November) custom 2-day and 2-week intervals remain exact calendar days
+    const weeklyDst = {
+      id: "tpl_dst_weeks",
+      type: "recurring_template",
+      content: { title: "DST Weeks", subtasks: [] },
+      metadata: { status: "active", recurrence: "custom", customInterval: 2, customUnit: "weeks", startDate: "2026-03-01" }
+    };
+    expect(getVirtualTasksForDate("2026-03-15", [weeklyDst])).toHaveLength(1);
+    expect(getVirtualTasksForDate("2026-03-22", [weeklyDst])).toHaveLength(0);
+    expect(getVirtualTasksForDate("2026-03-29", [weeklyDst])).toHaveLength(1);
+    expect(getVirtualTasksForDate("2026-11-08", [weeklyDst])).toHaveLength(1);
+
+    // Early future completion appears in getHistoryVirtualTasks
+    const futureDate = "2099-05-01";
+    const futureDone = {
+      id: deterministicRepeatId("done", "tpl_conflict", futureDate),
+      type: "completed_repeat",
+      content: { templateId: "tpl_conflict" },
+      metadata: { completedDate: futureDate, completedAt: "2026-06-01T10:00:00.000Z" }
+    };
+    const historyWithFuture = getHistoryVirtualTasks([template, futureDone]);
+    expect(historyWithFuture.some((t) => t.id === `virtual_tpl_conflict_${futureDate}` && t.metadata.completed)).toBe(true);
+
+    // Malformed dates do not crash
+    expect(getVirtualTasksForDate("not-a-date", [template])).toEqual([]);
+    expect(getVirtualTasksForDate("2026-02-30", [template])).toEqual([]);
+  });
+
+  it("supports multi-day weekly & custom-weeks daysOfWeek, skippedDates, rescheduledTo, stats, preview, and completion snapshots", () => {
+    // 1. Multi-day weekly (Mon/Wed/Fri) & custom every-2-weeks (Mon/Wed/Fri)
+    const mwfTemplate = {
+      id: "tpl_mwf",
+      type: "recurring_template",
+      content: { title: "Gym", subtasks: [] },
+      metadata: {
+        status: "active",
+        recurrence: "weekly",
+        daysOfWeek: [1, 3, 5],
+        startDate: "2026-06-01" // Monday
+      }
+    };
+    expect(getRecurrenceLabel(mwfTemplate.metadata)).toBe("Weekly on Mon, Wed, Fri");
+    expect(getRecurrenceLabel({ recurrence: "weekly", daysOfWeek: [1] })).toBe("Weekly on Monday");
+    expect(
+      getRecurrenceLabel({ recurrence: "custom", customInterval: 2, customUnit: "weeks", daysOfWeek: [1, 5] })
+    ).toBe("Every 2 weeks (Mon, Fri)");
+
+    // Mon/Wed/Fri in first week active; Tue/Thu/Sat/Sun inactive
+    expect(getVirtualTasksForDate("2026-06-01", [mwfTemplate])).toHaveLength(1);
+    expect(getVirtualTasksForDate("2026-06-02", [mwfTemplate])).toHaveLength(0);
+    expect(getVirtualTasksForDate("2026-06-03", [mwfTemplate])).toHaveLength(1);
+    expect(getVirtualTasksForDate("2026-06-05", [mwfTemplate])).toHaveLength(1);
+
+    const biweeklyMwf = {
+      id: "tpl_biweekly_mwf",
+      type: "recurring_template",
+      content: { title: "Biweekly Sync", subtasks: [] },
+      metadata: {
+        status: "active",
+        recurrence: "custom",
+        customInterval: 2,
+        customUnit: "weeks",
+        daysOfWeek: [1, 3, 5],
+        startDate: "2026-06-03" // Wednesday of week 0
+      }
+    };
+    expect(getVirtualTasksForDate("2026-06-05", [biweeklyMwf])).toHaveLength(1); // Fri week 0
+    expect(getVirtualTasksForDate("2026-06-08", [biweeklyMwf])).toHaveLength(0); // Mon week 1
+    expect(getVirtualTasksForDate("2026-06-15", [biweeklyMwf])).toHaveLength(1); // Mon week 2
+
+    // 2. Preview next occurrences
+    expect(getNextOccurrences(mwfTemplate.metadata, 3, "2026-06-01")).toEqual([
+      "2026-06-01",
+      "2026-06-03",
+      "2026-06-05"
+    ]);
+    expect(
+      getNextOccurrences({ ...mwfTemplate.metadata, endDate: "2026-06-03" }, 3, "2026-06-01")
+    ).toEqual(["2026-06-01", "2026-06-03"]);
+
+    // 3. skippedDates & rescheduledTo & getVirtualTaskById
+    const skippedAndRescheduled = {
+      ...mwfTemplate,
+      metadata: {
+        ...mwfTemplate.metadata,
+        skippedDates: ["2026-06-03"]
+      }
+    };
+    const reschedInstance = {
+      id: "instance_tpl_mwf_2026-06-05",
+      type: "recurring_instance",
+      content: {
+        templateId: "tpl_mwf",
+        dateStr: "2026-06-05",
+        rescheduledTo: "2026-06-06T16:00",
+        notes: "Moved to Saturday"
+      },
+      metadata: {}
+    };
+    const blocks = [skippedAndRescheduled, reschedInstance];
+    expect(getVirtualTasksForDate("2026-06-03", blocks)).toHaveLength(0);
+    expect(getVirtualTasksForDate("2026-06-05", blocks)).toHaveLength(0);
+    const satTasks = getVirtualTasksForDate("2026-06-06", blocks);
+    expect(satTasks).toHaveLength(1);
+    expect(satTasks[0].id).toBe("virtual_tpl_mwf_2026-06-05");
+    expect(satTasks[0].metadata.isRescheduled).toBe(true);
+    expect(satTasks[0].metadata.rescheduledFrom).toBe("2026-06-05");
+    expect(satTasks[0].metadata.deadline).toBe("2026-06-06T16:00");
+    expect(satTasks[0].content.notes).toBe("Moved to Saturday");
+    expect(getVirtualTaskById("virtual_tpl_mwf_2026-06-05", blocks)?.metadata?.deadline).toBe(
+      "2026-06-06T16:00"
+    );
+
+    // 4. Snapshotted title & priority preserved on settled completion even if template renamed
+    const renamedTemplate = {
+      ...mwfTemplate,
+      content: { title: "New Gym Name", subtasks: [] },
+      metadata: { ...mwfTemplate.metadata, priority: "low" }
+    };
+    const oldComp = {
+      id: deterministicRepeatId("done", "tpl_mwf", "2026-06-01"),
+      type: "completed_repeat",
+      content: { templateId: "tpl_mwf", title: "Old Gym Name" },
+      metadata: {
+        completedDate: "2026-06-01",
+        completedAt: "2026-06-01T10:00:00.000Z",
+        priority: "high"
+      }
+    };
+    const doneList = getVirtualTasksForFilter("done", [renamedTemplate, oldComp]);
+    expect(doneList[0].content.title).toBe("Old Gym Name");
+    expect(doneList[0].metadata.priority).toBe("high");
+
+    // 5. getTemplateStats schedule-aware streak (ignores skipped days and unsettled today)
+    const today = todayIso();
+    const dAgo = (n) => {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - n);
+      return toLocalDateString(dt);
+    };
+    const streakTpl = {
+      id: "tpl_streak",
+      type: "recurring_template",
+      content: { title: "Meditate", subtasks: [] },
+      metadata: {
+        status: "active",
+        recurrence: "daily",
+        startDate: dAgo(3),
+        skippedDates: [dAgo(2)]
+      }
+    };
+    const streakDone = [dAgo(3), dAgo(1)].map((dateStr) => ({
+      id: deterministicRepeatId("done", "tpl_streak", dateStr),
+      type: "completed_repeat",
+      content: { templateId: "tpl_streak" },
+      metadata: { completedDate: dateStr, completedAt: `${dateStr}T09:00:00.000Z` }
+    }));
+    const stats = getTemplateStats(streakTpl, [streakTpl, ...streakDone]);
+    expect(stats.completedCount).toBe(2);
+    expect(stats.currentStreak).toBe(2);
+    expect(stats.totalDue).toBe(3); // dAgo(3), dAgo(1), today (dAgo(2) was skipped)
+    expect(stats.nextOccurrence).toBe(today);
   });
 });

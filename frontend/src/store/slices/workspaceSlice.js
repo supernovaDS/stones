@@ -1,6 +1,7 @@
 import { db } from "../../db/schema";
 import { enqueueMutations } from "../../sync/syncQueue";
 import { getArchivedPageIds, parseTimestampMs } from "../../utils/helpers";
+import { getVirtualTaskById } from "../../utils/recurrence";
 import {
   capRecentlyDeleted,
   checkAndEndExpiredRecurringTasks,
@@ -261,16 +262,9 @@ export const createWorkspaceSlice = (set, get) => ({
 
       let nextSelectedTaskId = state.selectedTaskId;
       if (nextSelectedTaskId) {
-        const { isVirtual, templateId } = parseVirtualTaskId(nextSelectedTaskId);
+        const { isVirtual } = parseVirtualTaskId(nextSelectedTaskId);
         if (isVirtual) {
-          const template = mergedBlockMap.get(templateId);
-          const templateInvalid =
-            !template ||
-            template.type !== "recurring_template" ||
-            template.deleted ||
-            template.metadata?.isArchived ||
-            (template.pageId && archivedPageIds.has(template.pageId));
-          if (templateInvalid) {
+          if (!getVirtualTaskById(nextSelectedTaskId, mergedBlocks)) {
             nextSelectedTaskId = undefined;
           }
         } else {
