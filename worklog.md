@@ -304,3 +304,45 @@
   - Integrated a functional neobrutalist dropdown button to select between rolling `Current` range or calendar years (2026, 2025, etc.).
   - Calculates total completions, active days count, and max streak for the selected range dynamically.
   - Colors cells based on LeetCode green intensity shades for completions count.
+
+
+### July 17 – August 16, 2026
+- **Active Page & Filter Persistence**: Persisted `activePageId` in IndexedDB settings and Task List `filter`, `sortBy`, and `sortOrder` in `localStorage` so user context survives reloads and minimize/restore cycles.
+- **UI Simplification & Redesign Merge**:
+  - Removed the Minimal theme (`minimal.css`), Weather widget, and redundant Active Page header card to focus Stones squarely on its signature **Neo-Brutalist Bento UI**.
+  - Removed colored left-border rails from workspace blocks, task list cards, and recurring task template rows for a cleaner uniform frame.
+  - Removed hover translate/shadow jitter on workspace blocks and switched Insights heatmap cells to crisp green intensity shades.
+  - Added inline page renaming triggers in both the Sidebar and Topbar header.
+- **Google OAuth & Cross-Account Isolation**:
+  - Added **Continue with Google** OAuth support in `AuthPage.jsx` and `AuthContext.jsx`, with automatic URL hash/code cleanup after OAuth redirect.
+  - Enforced strict local IndexedDB purging on sign-out and account switching so two accounts on the same browser never merge data.
+  - Deduplicated duplicate `General` sections and stopped automatic seeding before remote sync hydration.
+- **Rich-Text Editor Upgrades**: Added selection-to-link conversion, Copy / Paste / Paste as Plain Text with selection range replacement across text blocks, and italic formatting fixes.
+- **Diary Feature Removal**: Removed the Diary view, `diarySlice`, and Web Crypto diary encryption layer (`d7f678d`) to streamline the core workspace architecture.
+- **Page Archiving & Unarchiving Workflow**: Added full page archiving (`archivePage` / `unarchivePage`), `ArchivedPagesModal` with search and block/task counts, and `UnarchivePageModal` allowing restoration to an existing section, new section, or root. Fixed Recycle Bin deletion/sync constraints and optimized calendar performance.
+
+### October 26, 2026
+- **Recurring Overdue Insights Fix**: Updated recurring task filtering so overdue recurring occurrences are accurately included in Insights analytics and sync filters.
+
+### December 17, 2026
+- **Comprehensive Codebase Audit Remediation & Offline Sync Hardening (`3f30be7`)**:
+  - **Sync Engine Overhaul**: Added parent-first entity push ordering (`workspace → section → page → block`), incremental pull cursors (`cursor_<entity>`) with 60s lookback & 5-minute full-pull cadence, remote `deleted: true` tombstone propagation, per-item error isolation with permanent vs. transient error classification, `AbortController` + `sessionEpoch` cancellation, and automatic fallback if remote `pages` lacks `archived`/`archived_at` columns.
+  - **Cross-Account & Undo Safety**: Serialized `AuthContext` session reconciliation (`reconcileQueueRef`), added `resetWorkspaceState` and `cancelPendingBlockWrites` on logout/switch, and protected concurrently pulled remote records during `undoLastChange()`.
+  - **Security Hardening**: Upgraded `sanitizeRichHtml` in `helpers.js` with a strict tag/attribute/style allowlist and dangerous subtree stripping (blocking `<template>`, `<svg>`, `<script>`, `javascript:`, etc.), hardened backend CORS wildcard handling (`credentials: false`), removed unused `HttpError`, and tightened payload/JSON error handlers.
+  - **Performance & Decomposition**: Extracted `NoteBlock.jsx`, split `RecurringTasksModal` into `RecurringTaskForm`, `RecurringTaskList`, and `RecurringTaskDeleteDialog`, added debounced block writes (`flushPendingBlockWrites`), added `useShallow` selectors and `React.memo` across core lists/blocks, and replaced manual service worker/manifest files with `vite-plugin-pwa`.
+  - **Automated Test Suites**: Added Vitest frontend suites (`date-recurrence`, `security`, `store-state`, `sync-auth`, `components`, `challenger`) and Node backend tests (`backend/tests/app.test.js`).
+
+### December 18, 2026
+- **Recurring Tasks Lifecycle & Feature Overhaul (`1d32519`)**:
+  - Fixed paused schedule end/delete lifecycle and `pausedRanges` interval handling.
+  - Added multi-day weekday selection (`daysOfWeek`) for weekly and custom-week schedules plus live "Next occurrences" preview.
+  - Added single-occurrence **Skip**, **Reschedule**, and per-day notes/subtasks overrides (`recurring_instance`).
+  - Added per-template completion/streak statistics, **Duplicate Schedule**, **Restart Ended Schedule**, and **Split-Edit** (*apply changes to future occurrences only*).
+
+### December 19, 2026
+- **Calendar Overhaul (`f5aa4cc`)**:
+  - Decomposed `CalendarView` into `CalendarHeader`, `CalendarFilterBar`, `CalendarWeekGrid`, `CalendarDaySidebar`, `CalendarTaskActions`, and `UnscheduledTasksDrawer`.
+  - Added **Week View** alongside Month View (persisted in `localStorage`), **Month/Year quick-jump picker**, **Today jump (`T`)**, **Status/Priority/Source filters & legend**, **Inline Quick-Add** + Full/Repeating task shortcuts, **Drag-and-Drop rescheduling** (including virtual recurring tasks and backlog items), **Move to Tomorrow**, **Keyboard Navigation (`←↑↓→`, `PageUp/PageDown`, `T`, `N`)**, and a collapsible **Unscheduled Tasks** backlog drawer.
+- **Documentation Refresh & Stones Design System**:
+  - Updated all project documentation (`README.md`, `backend/README.md`, `worklog.md`, and local engineering docs) to match the December 2026 codebase.
+  - Created the standalone **Stones Design System** (`design-system/`) with unified semantic CSS tokens (`tokens.css`), W3C-style `tokens.json`, v1.0 core component specimens, future design evolution guidance, 10 ready-to-adopt Neo-Brutalist future components (`future-components.css`), automated token-parity & JSDOM tests, and a dedicated GitHub Pages deployment workflow (`.github/workflows/design-system-pages.yml`).
