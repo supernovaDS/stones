@@ -19,10 +19,10 @@ It serves two purposes:
 | [`tokens.css`](tokens.css) | Unified semantic CSS custom properties (`:root`, `.dark`, `[data-density="compact"]`) |
 | [`tokens.json`](tokens.json) | Machine-readable W3C-style design tokens for tooling & Tailwind synchronization |
 | [`components.css`](components.css) | Production v1.0 core primitives (`.nb-button`, `.bento-card`, `.nb-input`, Checkbox, Modals, Toasts, Context Menu) |
-| [`future-components.css`](future-components.css) | 10 drop-in future components (Tabs, Switch, Callout, Chips, Progress/Stepper, Accordion, Tooltip, Empty/Skeleton, Time-Block, Slash Menu) |
+| [`future-components.css`](future-components.css) | 10 drop-in future components wrapped in `@layer components` for Tailwind v4 compatibility (Tabs, Switch, Callout, Chips, Progress/Stepper, Accordion, Tooltip, Empty/Skeleton, Time-Block, Slash Menu) |
 | [`docs.css`](docs.css) | Documentation studio layout mirroring Stones' own sidebar + topbar shell |
 | [`app.js`](app.js) | Interactive playground state, click-to-copy tokens, theme/density toggles & toasts |
-| [`assets/stones_logo_2.png`](assets/stones_logo_2.png) | Brand icon & site favicon |
+| [`assets/stones_logo_2.png`](assets/stones_logo_2.png) | Optimized 256×256 brand icon & site favicon |
 
 ---
 
@@ -49,5 +49,5 @@ Then open `http://localhost:4173` (or the port printed by `serve`).
 The Stones Design System is hosted separately from the main Stones Vercel deployment via GitHub Actions:
 
 - **Workflow:** [`.github/workflows/design-system-pages.yml`](../.github/workflows/design-system-pages.yml)
-- **Trigger:** Automatically deploys `./design-system` whenever files inside `design-system/**` or the workflow change on `main` (or manually via **Actions → Deploy Stones Design System to GitHub Pages → Run workflow**).
+- **Trigger:** Automatically stages only the static site assets (`index.html`, CSS, JS, `tokens.json`, `.nojekyll`, `assets/` — excluding `tests/` and `README.md`) and deploys them whenever files inside `design-system/**` or the workflow change on `main` (or manually via **Actions → Deploy Stones Design System to GitHub Pages → Run workflow**).
 - **Live URL:** `https://supernovads.github.io/stones/`

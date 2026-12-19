@@ -14,6 +14,22 @@
   <link rel="stylesheet" href="./components.css" />
   <link rel="stylesheet" href="./future-components.css" />
   <link rel="stylesheet" href="./docs.css" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("stones-ds-theme");
+        var d = localStorage.getItem("stones-ds-density");
+        if (t === "dark") {
+          document.documentElement.classList.add("dark");
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", "#08090b");
+        }
+        if (d === "compact" || d === "comfortable") {
+          document.documentElement.dataset.density = d;
+        }
+      } catch (_) {}
+    })();
+  </script>
 </head>
 <body class="app-shell">
   <!-- Live Toast Region -->
@@ -85,7 +101,7 @@
       <!-- Topbar (Mirrors Stones' Topbar.jsx) -->
       <header class="ds-topbar">
         <div class="ds-topbar-left">
-          <button id="menu-toggle-btn" class="icon-button ds-menu-btn" type="button" aria-label="Open navigation" title="Menu">☰</button>
+          <button id="menu-toggle-btn" class="icon-button ds-menu-btn" type="button" aria-label="Open navigation" aria-controls="ds-sidebar" aria-expanded="false" title="Menu">☰</button>
           <div>
             <p class="ds-eyebrow">Design System Specification &amp; Studio</p>
             <h2 id="active-section-heading" class="ds-topbar-title">Overview &amp; Principles</h2>
@@ -162,7 +178,7 @@
         <div class="ds-section-head">
           <div>
             <span class="ds-section-tag">Philosophy</span>
-            <h3>Five Stones Design Principles</h3>
+            <h3>Six Stones Design Principles</h3>
             <p class="ds-section-desc">Rules every current screen and future component must honor to preserve Stones' unmistakable identity.</p>
           </div>
         </div>
@@ -193,7 +209,7 @@
           </article>
 
           <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill" style="background: #21caff; color: #111;">04 · SCANNABLE</span>
+            <span class="st-pill info">04 · SCANNABLE</span>
             <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Geometric + Neutral Type Pairing</h4>
             <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
               <strong>Space Grotesk</strong> anchors headings and brand landmarks while <strong>Inter</strong> carries crisp dense lists, forms, and long-form notes.
@@ -201,7 +217,7 @@
           </article>
 
           <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill" style="background: #c4a8ff; color: #111;">05 · RESPONSIVE</span>
+            <span class="st-pill lavender">05 · RESPONSIVE</span>
             <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Graceful Mobile Scaling</h4>
             <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
               Below <code>640px</code>, heavy borders scale down to <code>2px</code>, shadows tighten to <code>2px–3px</code>, and toolbars become scrollable single rows.
@@ -209,7 +225,7 @@
           </article>
 
           <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill" style="background: #ff5ec4; color: #111;">06 · ZERO-FLASH</span>
+            <span class="st-pill pink">06 · ZERO-FLASH</span>
             <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Instant Theme Polarity</h4>
             <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
               Theme switches temporarily attach <code>.disable-transitions</code> for <code>50ms</code> so light ↔ dark snaps instantaneously without sluggish color fades.
@@ -338,13 +354,13 @@
           </button>
         </div>
 
-        <h4 class="ds-subheading">Insights Activity Heatmap Scale (Levels 0 – 4+)</h4>
+        <h4 class="ds-subheading">Insights Activity Heatmap Scale (Levels 0 – 4+, adapts to active theme)</h4>
         <div class="ds-row">
-          <button type="button" class="nb-button sm" data-copy="#f4efe4" style="background:var(--st-heat-0);">L0 · 0 done</button>
-          <button type="button" class="nb-button sm" data-copy="#95d5b2" style="background:var(--st-heat-1);">L1 · 1 done</button>
-          <button type="button" class="nb-button sm" data-copy="#40c077" style="background:var(--st-heat-2);">L2 · 2 done</button>
-          <button type="button" class="nb-button sm" data-copy="#2d6a4f" style="background:var(--st-heat-3); color:#fff;">L3 · 3 done</button>
-          <button type="button" class="nb-button sm" data-copy="#081c15" style="background:var(--st-heat-4); color:#fff;">L4+ · 4+ done</button>
+          <button type="button" class="nb-button sm ds-heat-btn l0" data-copy-light="#f4efe4" data-copy-dark="#0d1017">L0 · 0 done</button>
+          <button type="button" class="nb-button sm ds-heat-btn l1" data-copy-light="#95d5b2" data-copy-dark="#0e482b">L1 · 1 done</button>
+          <button type="button" class="nb-button sm ds-heat-btn l2" data-copy-light="#40c077" data-copy-dark="#136b3f">L2 · 2 done</button>
+          <button type="button" class="nb-button sm ds-heat-btn l3" data-copy-light="#2d6a4f" data-copy-dark="#1cb268">L3 · 3 done</button>
+          <button type="button" class="nb-button sm ds-heat-btn l4" data-copy-light="#081c15" data-copy-dark="#2ef2a6">L4+ · 4+ done</button>
         </div>
       </section>
 
@@ -893,9 +909,15 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
             <tbody>
               <tr>
                 <td><code>--dark-text-muted</code></td>
-                <td><code>#7a7670</code> on <code>#12151a</code> (~3.9:1)</td>
-                <td><code>#9a958d</code> on <code>#12151a</code> (~5.9:1)</td>
-                <td>Brings secondary labels &amp; metadata cleanly above WCAG AA (4.5:1) without losing warm parchment tone.</td>
+                <td><code>#7a7670</code> on <code>#12151a</code> (~4.0:1)</td>
+                <td><code>#9a958d</code> on <code>#12151a</code> (~6.1:1)</td>
+                <td>Brings secondary labels &amp; metadata cleanly above WCAG AA (4.5:1) without losing warm parchment tone (live in <code>tokens.css</code>).</td>
+              </tr>
+              <tr>
+                <td>Dark Primary &amp; Action CTA ink</td>
+                <td><code>#c8c3ba</code> on <code>#7a6200</code> / <code>#0a6b42</code> (~3.4–3.8:1)</td>
+                <td><code>#ffffff</code> on <code>#7a6200</code> (~5.5:1) &amp; <code>#0a6b42</code> (~6.4:1)</td>
+                <td>Fixes dark-mode CTA &amp; pill contrast to pass WCAG AA across all primary &amp; action buttons (live in <code>tokens.css</code>).</td>
               </tr>
               <tr>
                 <td><code>--dark-border</code> (hover)</td>

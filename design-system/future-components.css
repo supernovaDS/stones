@@ -3,8 +3,15 @@
    10 drop-in Neo-Brutalist components built strictly consistent with Stones'
    current borders, hard offset shadows, warm parchment / obsidian surfaces,
    and Space Grotesk + Inter visual hierarchy.
+   Wrapped in @layer components for zero-conflict Tailwind CSS v4 adoption.
    ========================================================================== */
 
+@keyframes st-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@layer components {
 /* ── 1. Tabs Bar (.st-tabs) ──────────────────────────────────────────────── */
 .st-tabs {
   display: flex;
@@ -208,21 +215,26 @@
   transition: transform 110ms ease, box-shadow 110ms ease, background-color 140ms ease;
 }
 
+.st-chip[hidden] {
+  display: none;
+}
+
 .st-chip:hover {
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--st-shadow-color);
 }
 
+.st-chip.mint { background: var(--st-accent-action); color: var(--st-accent-action-ink); }
+.st-chip.cyan { background: var(--st-accent-info); color: var(--st-accent-info-ink); }
+.st-chip.lavender { background: var(--st-accent-lavender); color: var(--st-accent-lavender-ink); }
+
 .st-chip[aria-pressed="true"],
 .st-chip.active {
   background: var(--st-accent-primary);
   color: var(--st-accent-primary-ink);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--st-shadow-color);
 }
-
-.st-chip.mint { background: var(--st-accent-action); color: var(--st-accent-action-ink); }
-.st-chip.cyan { background: var(--st-accent-info); color: var(--st-accent-info-ink); }
-.st-chip.lavender { background: var(--st-accent-lavender); color: #111111; }
-.dark .st-chip.lavender { color: #d8c8ff; }
 
 .st-chip-remove {
   display: inline-grid;
@@ -318,6 +330,11 @@
 .st-step.done .st-step-num {
   background: #ffffff;
   color: #111111;
+}
+
+.dark .st-step.done .st-step-num {
+  background: #0a3d28;
+  color: #ffffff;
 }
 
 .st-step.current {
@@ -449,6 +466,10 @@
   background: var(--st-surface);
 }
 
+.st-empty[hidden] {
+  display: none;
+}
+
 .st-empty-icon {
   display: grid;
   place-items: center;
@@ -473,11 +494,6 @@
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--st-ink-muted);
-}
-
-@keyframes st-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
 }
 
 .st-skeleton-card {
@@ -564,7 +580,7 @@
   margin: 0.15rem 0 0;
   font-size: 0.74rem;
   font-weight: 700;
-  color: var(--st-ink-muted);
+  color: var(--st-ink-secondary);
 }
 
 /* ── 10. Slash Command Menu (.st-slash-menu) ─────────────────────────────── */
@@ -617,6 +633,10 @@
   transition: background-color 110ms ease, border-color 110ms ease;
 }
 
+.st-slash-item[hidden] {
+  display: none;
+}
+
 .st-slash-item:hover,
 .st-slash-item.is-highlighted {
   background: var(--st-surface-selected);
@@ -646,5 +666,6 @@
   display: block;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--st-ink-muted);
+  color: var(--st-ink-secondary);
+}
 }

@@ -28,9 +28,15 @@ const HEATMAP_MONTHS = [
   }
 ];
 
+let themeTransitionTimer = null;
+
 export function showToast(message, variant = "success") {
   const region = document.getElementById("toast-region");
   if (!region || !message) return;
+
+  while (region.children.length >= 3) {
+    region.firstElementChild?.remove();
+  }
 
   const toast = document.createElement("div");
   toast.className = `st-toast ${variant === "error" ? "error" : "success"}`;
@@ -45,6 +51,9 @@ export function showToast(message, variant = "success") {
 export function applyTheme(theme) {
   const isDark = theme === "dark";
   const root = document.documentElement;
+  if (themeTransitionTimer !== null) {
+    window.clearTimeout(themeTransitionTimer);
+  }
   root.classList.add("disable-transitions");
   root.classList.toggle("dark", isDark);
 
@@ -65,7 +74,8 @@ export function applyTheme(theme) {
     // ignore storage restriction
   }
 
-  window.setTimeout(() => {
+  themeTransitionTimer = window.setTimeout(() => {
+    themeTransitionTimer = null;
     root.classList.remove("disable-transitions");
   }, 50);
 }
@@ -98,13 +108,15 @@ async function copyText(text) {
   try {
     const area = document.createElement("textarea");
     area.value = text;
+    area.setAttribute("readonly", "");
     area.style.position = "fixed";
     area.style.opacity = "0";
+    area.style.pointerEvents = "none";
     document.body.appendChild(area);
     area.select();
-    document.execCommand("copy");
+    const ok = typeof document.execCommand === "function" ? Boolean(document.execCommand("copy")) : false;
     area.remove();
-    return true;
+    return ok;
   } catch {
     return false;
   }
@@ -199,15 +211,58 @@ export function initDesignSystem() {
   const setMobileSidebar = (open) => {
     sidebar?.classList.toggle("is-open", open);
     backdrop?.classList.toggle("is-visible", open);
+    menuBtn?.setAttribute("aria-expanded", String(open));
   };
 
   menuBtn?.addEventListener("click", () => setMobileSidebar(true));
   closeBtn?.addEventListener("click", () => setMobileSidebar(false));
   backdrop?.addEventListener("click", () => setMobileSidebar(false));
 
-  // 5. Sidebar Navigation Active State + Mobile Close
+  // 4B. Dynamic Sticky Topbar Scroll Offset (prevents anchor clipping at wrapped widths)
+  const topbar = document.querySelector(".ds-topbar");
+  const syncTopbarOffset = () => {
+    if (!topbar) return;
+    const pos = typeof window.getComputedStyle === "function"
+      ? window.getComputedStyle(topbar).position
+      : "sticky";
+    if (pos === "sticky") {
+      const rect = topbar.getBoundingClientRect();
+      if (rect.height > 0) {
+        document.documentElement.style.setProperty(
+          "--ds-topbar-offset",
+          `${Math.ceil(rect.height + 28)}px`
+        );
+      }
+    } else {
+      document.documentElement.style.setProperty("--ds-topbar-offset", "1rem");
+    }
+  };
+  syncTopbarOffset();
+  window.addEventListener("resize", syncTopbarOffset);
+  if (typeof ResizeObserver !== "undefined" && topbar) {
+    const topbarObserver = new ResizeObserver(syncTopbarOffset);
+    topbarObserver.observe(topbar);
+  }
+
+  // 5. Sidebar Filter & Navigation Active State + Mobile Close
   const activeHeading = document.getElementById("active-section-heading");
   const navLinks = Array.from(document.querySelectorAll("#ds-nav a[data-nav]"));
+  const navFilter = document.getElementById("nav-filter");
+  const filterEmptyState = document.getElementById("filter-empty-state");
+
+  const applyNavFilter = () => {
+    const q = (navFilter?.value || "").trim().toLowerCase();
+    let visibleCount = 0;
+    document.querySelectorAll("section[data-keywords]").forEach((sec) => {
+      const hay = `${sec.dataset.keywords || ""} ${sec.textContent || ""}`.toLowerCase();
+      const hidden = Boolean(q && !hay.includes(q));
+      sec.hidden = hidden;
+      if (!hidden) visibleCount += 1;
+    });
+    if (filterEmptyState) {
+      filterEmptyState.hidden = !q || visibleCount > 0;
+    }
+  };
 
   const setActiveNav = (id, text) => {
     navLinks.forEach((link) => {
@@ -220,6 +275,10 @@ export function initDesignSystem() {
 
   navLinks.forEach((link) => {
     link.addEventListener("click", () => {
+      if (navFilter && navFilter.value.trim()) {
+        navFilter.value = "";
+        applyNavFilter();
+      }
       setActiveNav(link.dataset.nav, link.textContent.trim());
       setMobileSidebar(false);
     });
@@ -245,22 +304,6 @@ export function initDesignSystem() {
     observedSections.forEach((sec) => observer.observe(sec));
   }
 
-  // 6. Sidebar Filter
-  const navFilter = document.getElementById("nav-filter");
-  const filterEmptyState = document.getElementById("filter-empty-state");
-  const applyNavFilter = () => {
-    const q = (navFilter?.value || "").trim().toLowerCase();
-    let visibleCount = 0;
-    document.querySelectorAll("section[data-keywords]").forEach((sec) => {
-      const hay = `${sec.dataset.keywords || ""} ${sec.textContent || ""}`.toLowerCase();
-      const hidden = Boolean(q && !hay.includes(q));
-      sec.hidden = hidden;
-      if (!hidden) visibleCount += 1;
-    });
-    if (filterEmptyState) {
-      filterEmptyState.hidden = !q || visibleCount > 0;
-    }
-  };
   navFilter?.addEventListener("input", applyNavFilter);
   document.getElementById("clear-nav-filter-btn")?.addEventListener("click", () => {
     if (navFilter) navFilter.value = "";
@@ -268,16 +311,24 @@ export function initDesignSystem() {
     navFilter?.focus();
   });
 
-  // 7. Click-to-Copy Swatches & Tokens
-  document.querySelectorAll("[data-copy]").forEach((el) => {
+  // 7. Click-to-Copy Swatches & Theme-Aware Tokens
+  document.querySelectorAll("[data-copy], [data-copy-light]").forEach((el) => {
     el.addEventListener("click", async () => {
-      const value = el.dataset.copy;
-      await copyText(value);
-      showToast(`Copied ${value}`);
+      const isDark = document.documentElement.classList.contains("dark");
+      const value = el.dataset.copyLight
+        ? (isDark ? el.dataset.copyDark : el.dataset.copyLight)
+        : el.dataset.copy;
+      if (!value) return;
+      const copied = await copyText(value);
+      if (copied) {
+        showToast(`Copied ${value}`);
+      } else {
+        showToast(`Clipboard blocked — value: ${value}`, "error");
+      }
     });
   });
 
-  // 8. Code Snippet Drawers (click drawer to copy)
+  // 8. Code Snippet Drawers (click drawer to copy unless selecting text)
   document.querySelectorAll("[data-toggle-code]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = document.getElementById(btn.dataset.toggleCode);
@@ -290,8 +341,16 @@ export function initDesignSystem() {
     drawer.title = "Click to copy snippet";
     drawer.style.cursor = "pointer";
     drawer.addEventListener("click", async () => {
-      await copyText(drawer.textContent?.trim() || "");
-      showToast("Copied code snippet");
+      const selected = typeof window.getSelection === "function"
+        ? window.getSelection()?.toString().trim()
+        : "";
+      if (selected) return;
+      const copied = await copyText(drawer.textContent?.trim() || "");
+      if (copied) {
+        showToast("Copied code snippet");
+      } else {
+        showToast("Clipboard blocked — select snippet to copy", "error");
+      }
     });
   });
 
@@ -337,17 +396,32 @@ export function initDesignSystem() {
     });
   });
 
-  // 12. Modal Dialog Open / Close
+  // 12. Modal Dialog Open / Close (with focus restore)
+  let lastModalTrigger = null;
+
   const closeAllModals = () => {
+    let closedAny = false;
     document.querySelectorAll(".modal-backdrop").forEach((m) => {
-      m.hidden = true;
+      if (!m.hidden) {
+        m.hidden = true;
+        closedAny = true;
+      }
     });
+    if (closedAny && lastModalTrigger && typeof lastModalTrigger.focus === "function") {
+      lastModalTrigger.focus();
+      lastModalTrigger = null;
+    }
   };
 
   document.querySelectorAll("[data-open-modal]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const modal = document.getElementById(btn.dataset.openModal);
-      if (modal) modal.hidden = false;
+      if (modal) {
+        lastModalTrigger = btn;
+        modal.hidden = false;
+        const firstFocusable = modal.querySelector("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
+        firstFocusable?.focus();
+      }
     });
   });
 

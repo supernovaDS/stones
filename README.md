@@ -16,13 +16,13 @@
   </p>
 
   <p>
-    <a href="#-why-stones">Overview</a> &bull;
-    <a href="#-core-features">Features</a> &bull;
-    <a href="#-stones-design-system">Design System</a> &bull;
-    <a href="#-keyboard-shortcuts">Shortcuts</a> &bull;
-    <a href="#-offline-first-architecture">Architecture</a> &bull;
-    <a href="#-quick-start">Quick Start</a> &bull;
-    <a href="#-testing">Testing</a>
+    <a href="#why-stones">Overview</a> &bull;
+    <a href="#core-features">Features</a> &bull;
+    <a href="#stones-design-system">Design System</a> &bull;
+    <a href="#keyboard-shortcuts">Shortcuts</a> &bull;
+    <a href="#offline-first-architecture">Architecture</a> &bull;
+    <a href="#quick-start">Quick Start</a> &bull;
+    <a href="#testing">Testing</a>
   </p>
 </div>
 
@@ -162,7 +162,7 @@ flowchart TD
 ## Quick Start
 
 ### Prerequisites
-- **[Node.js](https://nodejs.org/) v18+** and `npm`
+- **[Node.js](https://nodejs.org/) v20.19+ or v22.12+** *(Vite 8 requires `^20.19.0 || >=22.12.0`; Vitest 5 tests require `>=22.12.0`)* and `npm`
 - Optional: A **[Supabase](https://supabase.com/)** project for cloud authentication and multi-device sync *(leave env vars blank to run 100% local offline mode)*
 
 ### 1. Clone the Repository
@@ -227,7 +227,7 @@ npm --prefix frontend test
 # Backend suite (8 tests: /api/health, 404, CORS allowlist/wildcard safety, malformed/oversized JSON, error hygiene)
 npm --prefix backend test
 
-# Design System suite (6 tests: tokens.json schema, frontend CSS token parity, HTML asset/anchor integrity, JSDOM studio interactions)
+# Design System suite (7 tests: tokens.json schema, frontend CSS token parity, HTML asset/anchor integrity, CSS/a11y guards, workflow staging, JSDOM studio interactions)
 node --test design-system/tests/design-system.test.mjs
 ```
 

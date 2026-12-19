@@ -61,7 +61,9 @@
   --st-accent-info: #21caff;
   --st-accent-info-ink: #111111;
   --st-accent-lavender: #c4a8ff;
+  --st-accent-lavender-ink: #111111;
   --st-accent-pink: #ff5ec4;
+  --st-accent-pink-ink: #111111;
 
   /* ── Focus Ring & Selection ──────────────────────────────────────────── */
   --st-focus-ring: #21caff;
@@ -139,9 +141,9 @@
 
   --st-ink: var(--dark-text);
   --st-ink-strong: #c8c3ba;
-  --st-ink-secondary: #9a958d;
-  --st-ink-muted: var(--dark-text-muted);
-  --st-ink-placeholder: #5a5650;
+  --st-ink-secondary: #b5afa6;
+  --st-ink-muted: #9a958d;
+  --st-ink-placeholder: #7a7670;
 
   --st-border: var(--dark-border);
   --st-border-subtle: #1e232a;
@@ -149,17 +151,19 @@
   --st-backdrop: rgba(0, 0, 0, 0.7);
 
   --st-accent-primary: var(--dark-accent-yellow);
-  --st-accent-primary-ink: var(--dark-text);
+  --st-accent-primary-ink: #ffffff;
   --st-accent-action: var(--dark-accent-green);
-  --st-accent-action-ink: var(--dark-text);
+  --st-accent-action-ink: #ffffff;
   --st-accent-danger: var(--dark-accent-red);
-  --st-accent-danger-ink: #e8a0a2;
+  --st-accent-danger-ink: #f3b8ba;
   --st-accent-warning: #5c4000;
-  --st-accent-warning-ink: #d4a560;
+  --st-accent-warning-ink: #ffd080;
   --st-accent-info: #002535;
   --st-accent-info-ink: #21caff;
   --st-accent-lavender: #1a1040;
+  --st-accent-lavender-ink: #e0d4ff;
   --st-accent-pink: #3d0030;
+  --st-accent-pink-ink: #ffb8e6;
 
   --st-focus-ring: #ffdc4a;
   --st-selection-bg: #0284c7;

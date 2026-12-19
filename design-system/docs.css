@@ -195,11 +195,16 @@
 
 /* ── Hero Banner ─────────────────────────────────────────────────────────── */
 .ds-hero {
+  scroll-margin-top: var(--ds-topbar-offset, 7.5rem);
   padding: 2rem;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.9fr);
   gap: 1.5rem;
   align-items: center;
+}
+
+.ds-hero[hidden] {
+  display: none;
 }
 
 .ds-hero-kicker {
@@ -253,7 +258,7 @@
 
 /* ── Sections ────────────────────────────────────────────────────────────── */
 .ds-section {
-  scroll-margin-top: 6.25rem;
+  scroll-margin-top: var(--ds-topbar-offset, 7.5rem);
   padding: var(--st-card-pad);
 }
 
@@ -625,6 +630,23 @@
 .ds-heat-cell.l2 { background: var(--st-heat-2); }
 .ds-heat-cell.l3 { background: var(--st-heat-3); }
 .ds-heat-cell.l4 { background: var(--st-heat-4); }
+
+.dark .ds-heat-cell.l0 {
+  border-color: #2b3342;
+}
+
+/* ── Heatmap Legend Swatch Buttons (AA-compliant in Light & Dark) ───────── */
+.ds-heat-btn.l0 { background: var(--st-heat-0); color: #111111; }
+.ds-heat-btn.l1 { background: var(--st-heat-1); color: #111111; }
+.ds-heat-btn.l2 { background: var(--st-heat-2); color: #111111; }
+.ds-heat-btn.l3 { background: var(--st-heat-3); color: #ffffff; }
+.ds-heat-btn.l4 { background: var(--st-heat-4); color: #ffffff; }
+
+.dark .ds-heat-btn.l0 { background: var(--st-heat-0); color: #e5e0d8; }
+.dark .ds-heat-btn.l1 { background: var(--st-heat-1); color: #ffffff; }
+.dark .ds-heat-btn.l2 { background: var(--st-heat-2); color: #ffffff; }
+.dark .ds-heat-btn.l3 { background: var(--st-heat-3); color: #081c15; }
+.dark .ds-heat-btn.l4 { background: var(--st-heat-4); color: #081c15; }
 
 /* ── Tables (Breakpoints / Contrast / Do-Don't) ──────────────────────────── */
 .ds-table-wrap {

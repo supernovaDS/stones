@@ -63,6 +63,8 @@ Returns service health metadata.
 
 ```json
 {
-  "error": "Not found"
+  "error": {
+    "message": "Route not found: GET /api/unknown"
+  }
 }
 ```

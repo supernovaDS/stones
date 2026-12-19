@@ -3,6 +3,13 @@
    Directly mirrors frontend/src/styles/components.css, Checkbox.jsx & ui/
    ========================================================================== */
 
+@layer base, components, utilities;
+
+[hidden] {
+  display: none !important;
+}
+
+@layer base {
 *,
 *::before,
 *::after {
@@ -57,6 +64,7 @@ button:disabled {
   background: var(--st-selection-bg);
   color: var(--st-selection-ink);
 }
+}
 
 @keyframes pop-in {
   from {
@@ -84,6 +92,7 @@ button:disabled {
   }
 }
 
+@layer components {
 /* ── App Shell & Layout ──────────────────────────────────────────────────── */
 .app-shell {
   min-height: 100vh;
@@ -149,9 +158,9 @@ button:disabled {
   box-shadow: var(--st-shadow-sm-hover);
 }
 
-.dark .nb-button:not(.primary):not(.action):not(.danger):not(.info):hover:not(:disabled),
-.dark .rich-button:not(.rich-button--active):hover:not(:disabled),
-.dark .icon-button:not(.danger):hover:not(:disabled) {
+.dark .nb-button:where(:not(.primary):not(.action):not(.danger):not(.info)):hover:not(:disabled),
+.dark .rich-button:where(:not(.rich-button--active)):hover:not(:disabled),
+.dark .icon-button:where(:not(.danger)):hover:not(:disabled) {
   background: var(--dark-surface-overlay);
 }
 
@@ -480,6 +489,21 @@ button:disabled {
   color: var(--st-accent-action-ink);
 }
 
+.st-pill.info {
+  background: var(--st-accent-info);
+  color: var(--st-accent-info-ink);
+}
+
+.st-pill.lavender {
+  background: var(--st-accent-lavender);
+  color: var(--st-accent-lavender-ink);
+}
+
+.st-pill.pink {
+  background: var(--st-accent-pink);
+  color: var(--st-accent-pink-ink);
+}
+
 .st-badge {
   display: inline-flex;
   min-height: 2.1rem;
@@ -520,7 +544,7 @@ button:disabled {
 }
 
 .dark .kbd {
-  color: var(--dark-text-muted);
+  color: var(--st-ink-muted);
 }
 
 /* ── Segmented Group & Weekday Pills ─────────────────────────────────────── */
@@ -686,7 +710,11 @@ button:disabled {
 }
 
 .block-context-menu-item.danger {
-  color: #ff5a5f;
+  color: #c92a2a;
+}
+
+.dark .block-context-menu-item.danger {
+  color: #ff8787;
 }
 
 .block-context-menu-item.danger:hover {
@@ -762,4 +790,5 @@ button:disabled {
 
 .spin {
   animation: spin 1s linear infinite;
+}
 }

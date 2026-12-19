@@ -106,15 +106,57 @@ test("design-system/app.js passes Node syntax check", () => {
   });
 });
 
-test("GitHub Pages workflow points to ./design-system and uses official actions", () => {
+test("design-system CSS guards [hidden], chip specificity, Tailwind v4 layers, and optimized logo", () => {
+  const compCss = readDs("components.css");
+  const futureCss = readDs("future-components.css");
+  const docsCss = readDs("docs.css");
+  const html = readDs("index.html");
+
+  // 1. Global [hidden] guard prevents display:flex/grid/inline-flex from overriding HTML hidden
+  assert.match(compCss, /\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
+  assert.ok(futureCss.includes(".st-empty[hidden]"));
+  assert.ok(futureCss.includes(".st-chip[hidden]"));
+  assert.ok(futureCss.includes(".st-slash-item[hidden]"));
+  assert.ok(docsCss.includes(".ds-hero[hidden]"));
+
+  // 2. .st-chip[aria-pressed="true"] must appear AFTER .st-chip.mint/.cyan so toggles visually apply
+  const mintIdx = futureCss.indexOf(".st-chip.mint");
+  const cyanIdx = futureCss.indexOf(".st-chip.cyan");
+  const pressedIdx = futureCss.indexOf('.st-chip[aria-pressed="true"]');
+  assert.ok(mintIdx > -1 && cyanIdx > -1 && pressedIdx > mintIdx && pressedIdx > cyanIdx);
+
+  // 3. future-components.css is wrapped in @layer components for Tailwind CSS v4 utility compatibility
+  assert.ok(futureCss.includes("@layer components {"));
+
+  // 4. Head contains pre-paint theme/density restore script to eliminate Dark Mode FOUC on reload
+  const headHtml = html.slice(0, html.indexOf("</head>"));
+  assert.ok(headHtml.includes("stones-ds-theme"));
+  assert.ok(headHtml.includes("stones-ds-density"));
+
+  // 5. Principles heading count matches actual rendered principle cards (6 cards)
+  assert.ok(html.includes("Six Stones Design Principles"));
+  const principlesStart = html.indexOf("Six Stones Design Principles");
+  const principlesEnd = html.indexOf("</section>", principlesStart);
+  const principlesSlice = html.slice(principlesStart, principlesEnd);
+  const principleCards = [...principlesSlice.matchAll(/<article class="brutal-card"/g)];
+  assert.equal(principleCards.length, 6);
+
+  // 6. Logo asset is compressed (< 100 KB) for fast GitHub Pages paint
+  const logoBytes = fs.statSync(path.join(dsRoot, "assets/stones_logo_2.png")).size;
+  assert.ok(logoBytes > 0 && logoBytes < 100 * 1024, `Expected logo < 100 KB, got ${logoBytes} bytes`);
+});
+
+test("GitHub Pages workflow stages only static web assets and uses Node 24 official actions", () => {
   const workflow = fs.readFileSync(
     path.join(repoRoot, ".github/workflows/design-system-pages.yml"),
     "utf8"
   );
-  assert.ok(workflow.includes("path: \"./design-system\""));
-  assert.ok(workflow.includes("actions/configure-pages@v5"));
-  assert.ok(workflow.includes("actions/upload-pages-artifact@v3"));
-  assert.ok(workflow.includes("actions/deploy-pages@v4"));
+  assert.ok(workflow.includes("actions/checkout@v7"));
+  assert.ok(workflow.includes("actions/configure-pages@v6"));
+  assert.ok(workflow.includes("actions/upload-pages-artifact@v5"));
+  assert.ok(workflow.includes("actions/deploy-pages@v5"));
+  assert.ok(workflow.includes("path: \"./_site\""));
+  assert.ok(!workflow.includes("design-system/tests"), "Workflow must not copy tests into _site");
 });
 
 test("interactive design-system studio works end-to-end in JSDOM", async () => {
@@ -222,7 +264,7 @@ test("interactive design-system studio works end-to-end in JSDOM", async () => {
     assert.equal(visibleSlash.length, 1);
     assert.ok(visibleSlash[0].textContent.includes("Callout Banner"));
 
-    // Sidebar section search filter handles empty results & clear button
+    // Sidebar section search filter handles empty results, clear button & nav-link reset
     const navFilter = doc.getElementById("nav-filter");
     const emptyState = doc.getElementById("filter-empty-state");
     navFilter.value = "slash";
@@ -230,6 +272,11 @@ test("interactive design-system studio works end-to-end in JSDOM", async () => {
     assert.equal(doc.getElementById("colors").hidden, true);
     assert.equal(doc.getElementById("future-components").hidden, false);
     assert.equal(emptyState.hidden, true);
+
+    // Clicking a sidebar nav link for a filtered-out section clears the filter and unhides it
+    doc.querySelector('#ds-nav a[data-nav="colors"]').click();
+    assert.equal(navFilter.value, "");
+    assert.equal(doc.getElementById("colors").hidden, false);
 
     navFilter.value = "zzzz-nonexistent-token-xyz";
     navFilter.dispatchEvent(new dom.window.Event("input"));
@@ -240,7 +287,30 @@ test("interactive design-system studio works end-to-end in JSDOM", async () => {
     assert.equal(emptyState.hidden, true);
     assert.equal(doc.getElementById("colors").hidden, false);
 
-    // Toasts appeared during interactions
+    // Theme-aware heatmap button copies dark hex in Dark Mode and light hex in Light Mode
+    const copiedValues = [];
+    Object.defineProperty(dom.window.navigator, "clipboard", {
+      value: {
+        writeText: async (txt) => {
+          copiedValues.push(txt);
+        }
+      },
+      configurable: true
+    });
+    const l4Btn = doc.querySelector(".ds-heat-btn.l4");
+    l4Btn.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(copiedValues.at(-1), "#2ef2a6");
+    themeBtn.click(); // switch back to light mode
+    l4Btn.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(copiedValues.at(-1), "#081c15");
+
+    // Toasts are capped at max 3 simultaneous elements
+    for (let i = 0; i < 6; i++) {
+      doc.getElementById("hero-toast-btn").click();
+    }
+    assert.ok(doc.querySelectorAll("#toast-region .st-toast").length <= 3);
     assert.ok(doc.querySelectorAll("#toast-region .st-toast").length > 0);
   } finally {
     dom.window.close();
