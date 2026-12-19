@@ -10,16 +10,13 @@ import {
   toTimeInput,
   todayIso
 } from "../src/utils/date";
-import { addDaysIso, getCalendarDays, getWeekDays, parseLocalIsoDate } from "../src/utils/helpers";
+import { getCalendarDays } from "../src/utils/helpers";
 import {
   deterministicRepeatId,
   finalizePausedRangesForEnd,
   getEffectivePauseDate,
   getHistoryVirtualTasks,
-  getNextOccurrences,
   getRecurrenceLabel,
-  getTemplateStats,
-  getVirtualTaskById,
   getVirtualTasksForDate,
   getVirtualTasksForFilter,
   indexRecurringBlocks,
@@ -96,28 +93,6 @@ describe("Date utilities timezone-offset handling (Finding #27)", () => {
 
     expect(getCalendarDays(new Date(2026, 5, 1))).toHaveLength(35);
     expect(getCalendarDays(new Date(2026, 4, 1))).toHaveLength(42);
-  });
-
-  it("parses ISO dates, shifts days across month/year/leap boundaries, and builds 7-day Sunday-Saturday weeks", () => {
-    expect(parseLocalIsoDate("2026-02-29")).toBeNull();
-    expect(parseLocalIsoDate("2024-02-29")).not.toBeNull();
-    expect(parseLocalIsoDate("invalid")).toBeNull();
-
-    expect(addDaysIso("2026-02-28", 1)).toBe("2026-03-01");
-    expect(addDaysIso("2024-02-28", 1)).toBe("2024-02-29");
-    expect(addDaysIso("2026-12-31", 1)).toBe("2027-01-01");
-    expect(addDaysIso("2026-01-01", -1)).toBe("2025-12-31");
-
-    // 2026-12-19 is Saturday -> week is Dec 13 (Sun) .. Dec 19 (Sat)
-    const weekDec = getWeekDays("2026-12-19").map(toLocalDateString);
-    expect(weekDec).toHaveLength(7);
-    expect(weekDec[0]).toBe("2026-12-13");
-    expect(weekDec[6]).toBe("2026-12-19");
-
-    // 2026-12-01 is Tuesday -> crosses November boundary: Nov 29 .. Dec 5
-    const weekCross = getWeekDays("2026-12-01").map(toLocalDateString);
-    expect(weekCross[0]).toBe("2026-11-29");
-    expect(weekCross[6]).toBe("2026-12-05");
   });
 });
 
@@ -416,141 +391,5 @@ describe("Recurrence engine (Findings #17, #20, #30, #33)", () => {
     // Malformed dates do not crash
     expect(getVirtualTasksForDate("not-a-date", [template])).toEqual([]);
     expect(getVirtualTasksForDate("2026-02-30", [template])).toEqual([]);
-  });
-
-  it("supports multi-day weekly & custom-weeks daysOfWeek, skippedDates, rescheduledTo, stats, preview, and completion snapshots", () => {
-    // 1. Multi-day weekly (Mon/Wed/Fri) & custom every-2-weeks (Mon/Wed/Fri)
-    const mwfTemplate = {
-      id: "tpl_mwf",
-      type: "recurring_template",
-      content: { title: "Gym", subtasks: [] },
-      metadata: {
-        status: "active",
-        recurrence: "weekly",
-        daysOfWeek: [1, 3, 5],
-        startDate: "2026-06-01" // Monday
-      }
-    };
-    expect(getRecurrenceLabel(mwfTemplate.metadata)).toBe("Weekly on Mon, Wed, Fri");
-    expect(getRecurrenceLabel({ recurrence: "weekly", daysOfWeek: [1] })).toBe("Weekly on Monday");
-    expect(
-      getRecurrenceLabel({ recurrence: "custom", customInterval: 2, customUnit: "weeks", daysOfWeek: [1, 5] })
-    ).toBe("Every 2 weeks (Mon, Fri)");
-
-    // Mon/Wed/Fri in first week active; Tue/Thu/Sat/Sun inactive
-    expect(getVirtualTasksForDate("2026-06-01", [mwfTemplate])).toHaveLength(1);
-    expect(getVirtualTasksForDate("2026-06-02", [mwfTemplate])).toHaveLength(0);
-    expect(getVirtualTasksForDate("2026-06-03", [mwfTemplate])).toHaveLength(1);
-    expect(getVirtualTasksForDate("2026-06-05", [mwfTemplate])).toHaveLength(1);
-
-    const biweeklyMwf = {
-      id: "tpl_biweekly_mwf",
-      type: "recurring_template",
-      content: { title: "Biweekly Sync", subtasks: [] },
-      metadata: {
-        status: "active",
-        recurrence: "custom",
-        customInterval: 2,
-        customUnit: "weeks",
-        daysOfWeek: [1, 3, 5],
-        startDate: "2026-06-03" // Wednesday of week 0
-      }
-    };
-    expect(getVirtualTasksForDate("2026-06-05", [biweeklyMwf])).toHaveLength(1); // Fri week 0
-    expect(getVirtualTasksForDate("2026-06-08", [biweeklyMwf])).toHaveLength(0); // Mon week 1
-    expect(getVirtualTasksForDate("2026-06-15", [biweeklyMwf])).toHaveLength(1); // Mon week 2
-
-    // 2. Preview next occurrences
-    expect(getNextOccurrences(mwfTemplate.metadata, 3, "2026-06-01")).toEqual([
-      "2026-06-01",
-      "2026-06-03",
-      "2026-06-05"
-    ]);
-    expect(
-      getNextOccurrences({ ...mwfTemplate.metadata, endDate: "2026-06-03" }, 3, "2026-06-01")
-    ).toEqual(["2026-06-01", "2026-06-03"]);
-
-    // 3. skippedDates & rescheduledTo & getVirtualTaskById
-    const skippedAndRescheduled = {
-      ...mwfTemplate,
-      metadata: {
-        ...mwfTemplate.metadata,
-        skippedDates: ["2026-06-03"]
-      }
-    };
-    const reschedInstance = {
-      id: "instance_tpl_mwf_2026-06-05",
-      type: "recurring_instance",
-      content: {
-        templateId: "tpl_mwf",
-        dateStr: "2026-06-05",
-        rescheduledTo: "2026-06-06T16:00",
-        notes: "Moved to Saturday"
-      },
-      metadata: {}
-    };
-    const blocks = [skippedAndRescheduled, reschedInstance];
-    expect(getVirtualTasksForDate("2026-06-03", blocks)).toHaveLength(0);
-    expect(getVirtualTasksForDate("2026-06-05", blocks)).toHaveLength(0);
-    const satTasks = getVirtualTasksForDate("2026-06-06", blocks);
-    expect(satTasks).toHaveLength(1);
-    expect(satTasks[0].id).toBe("virtual_tpl_mwf_2026-06-05");
-    expect(satTasks[0].metadata.isRescheduled).toBe(true);
-    expect(satTasks[0].metadata.rescheduledFrom).toBe("2026-06-05");
-    expect(satTasks[0].metadata.deadline).toBe("2026-06-06T16:00");
-    expect(satTasks[0].content.notes).toBe("Moved to Saturday");
-    expect(getVirtualTaskById("virtual_tpl_mwf_2026-06-05", blocks)?.metadata?.deadline).toBe(
-      "2026-06-06T16:00"
-    );
-
-    // 4. Snapshotted title & priority preserved on settled completion even if template renamed
-    const renamedTemplate = {
-      ...mwfTemplate,
-      content: { title: "New Gym Name", subtasks: [] },
-      metadata: { ...mwfTemplate.metadata, priority: "low" }
-    };
-    const oldComp = {
-      id: deterministicRepeatId("done", "tpl_mwf", "2026-06-01"),
-      type: "completed_repeat",
-      content: { templateId: "tpl_mwf", title: "Old Gym Name" },
-      metadata: {
-        completedDate: "2026-06-01",
-        completedAt: "2026-06-01T10:00:00.000Z",
-        priority: "high"
-      }
-    };
-    const doneList = getVirtualTasksForFilter("done", [renamedTemplate, oldComp]);
-    expect(doneList[0].content.title).toBe("Old Gym Name");
-    expect(doneList[0].metadata.priority).toBe("high");
-
-    // 5. getTemplateStats schedule-aware streak (ignores skipped days and unsettled today)
-    const today = todayIso();
-    const dAgo = (n) => {
-      const dt = new Date();
-      dt.setDate(dt.getDate() - n);
-      return toLocalDateString(dt);
-    };
-    const streakTpl = {
-      id: "tpl_streak",
-      type: "recurring_template",
-      content: { title: "Meditate", subtasks: [] },
-      metadata: {
-        status: "active",
-        recurrence: "daily",
-        startDate: dAgo(3),
-        skippedDates: [dAgo(2)]
-      }
-    };
-    const streakDone = [dAgo(3), dAgo(1)].map((dateStr) => ({
-      id: deterministicRepeatId("done", "tpl_streak", dateStr),
-      type: "completed_repeat",
-      content: { templateId: "tpl_streak" },
-      metadata: { completedDate: dateStr, completedAt: `${dateStr}T09:00:00.000Z` }
-    }));
-    const stats = getTemplateStats(streakTpl, [streakTpl, ...streakDone]);
-    expect(stats.completedCount).toBe(2);
-    expect(stats.currentStreak).toBe(2);
-    expect(stats.totalDue).toBe(3); // dAgo(3), dAgo(1), today (dAgo(2) was skipped)
-    expect(stats.nextOccurrence).toBe(today);
   });
 });

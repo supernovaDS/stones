@@ -310,35 +310,21 @@ export const buildRecurringInstanceBlock = (
   templateId,
   dateStr,
   subtasksPatch,
-  existingInstance = null,
-  extraContent = null
+  existingInstance = null
 ) => {
   const instanceId = `instance_${templateId}_${dateStr}`;
   const updatedAt = nowIso();
-  const baseContent = existingInstance
-    ? { ...existingInstance.content }
-    : { templateId, dateStr };
-
-  if (subtasksPatch !== undefined) {
-    baseContent.subtasks = subtasksPatch;
-  }
-  if (extraContent && typeof extraContent === "object") {
-    for (const [key, val] of Object.entries(extraContent)) {
-      if (val === undefined) {
-        delete baseContent[key];
-      } else {
-        baseContent[key] = val;
-      }
-    }
-  }
-
   if (!existingInstance) {
     return {
       id: instanceId,
       pageId: "system-recurring-instances",
       type: "recurring_instance",
       order: 0,
-      content: baseContent,
+      content: {
+        templateId,
+        dateStr,
+        subtasks: subtasksPatch
+      },
       metadata: {
         createdAt: updatedAt,
         updatedAt
@@ -347,7 +333,10 @@ export const buildRecurringInstanceBlock = (
   }
   return {
     ...existingInstance,
-    content: baseContent,
+    content: {
+      ...existingInstance.content,
+      subtasks: subtasksPatch
+    },
     metadata: {
       ...existingInstance.metadata,
       updatedAt
