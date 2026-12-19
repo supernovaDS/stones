@@ -281,6 +281,10 @@
       flex-shrink: 0 !important;
     }
 
+    .calendar-cell .calendar-dots span svg {
+      display: none !important;
+    }
+
     /* Modal: tighter padding, full width */
     .modal-card {
       width: min(100%, 42rem) !important;

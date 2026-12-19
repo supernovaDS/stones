@@ -26,6 +26,8 @@ export function RecurringTasksModal({ onClose }) {
     duplicateRepeatedTask,
     editingRepeatedTaskId,
     setEditingRepeatedTaskId,
+    recurringTaskDraft,
+    clearRecurringTaskDraft,
     setError
   } = useAppStore(
     useShallow((state) => ({
@@ -40,6 +42,8 @@ export function RecurringTasksModal({ onClose }) {
       duplicateRepeatedTask: state.duplicateRepeatedTask,
       editingRepeatedTaskId: state.editingRepeatedTaskId,
       setEditingRepeatedTaskId: state.setEditingRepeatedTaskId,
+      recurringTaskDraft: state.recurringTaskDraft,
+      clearRecurringTaskDraft: state.clearRecurringTaskDraft,
       setError: state.setError
     }))
   );
@@ -122,8 +126,23 @@ export function RecurringTasksModal({ onClose }) {
   useEffect(() => {
     return () => {
       setEditingRepeatedTaskId(null);
+      clearRecurringTaskDraft();
     };
-  }, [setEditingRepeatedTaskId]);
+  }, [setEditingRepeatedTaskId, clearRecurringTaskDraft]);
+
+  useEffect(() => {
+    if (!recurringTaskDraft || editingRepeatedTaskId) return;
+    hydratedEditIdRef.current = null;
+    resetFormFields();
+    if (recurringTaskDraft.startDate) {
+      setStartDate(toDateInput(recurringTaskDraft.startDate) || todayIso());
+    }
+    if (recurringTaskDraft.priority) {
+      setPriority(recurringTaskDraft.priority);
+    }
+    setIsFormOpen(true);
+    clearRecurringTaskDraft();
+  }, [recurringTaskDraft, editingRepeatedTaskId, clearRecurringTaskDraft]);
 
   useEffect(() => {
     if (!editingRepeatedTaskId) {

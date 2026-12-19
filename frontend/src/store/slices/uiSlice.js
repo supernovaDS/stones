@@ -19,9 +19,14 @@ export const createUiSlice = (set, get) => ({
   contextMenu: { visible: false, x: 0, y: 0, blockId: null },
   error: undefined,
   editingRepeatedTaskId: null,
+  recurringTaskDraft: null,
 
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-  setRecurringTasksOpen: (recurringTasksOpen) => set({ recurringTasksOpen }),
+  setRecurringTasksOpen: (recurringTasksOpen) =>
+    set((state) => ({
+      recurringTasksOpen,
+      recurringTaskDraft: recurringTasksOpen ? state.recurringTaskDraft : null
+    })),
   setRecycleBinOpen: (recycleBinOpen) => set({ recycleBinOpen }),
   setRecoveryOpen: (recoveryOpen) => set({ recoveryOpen }),
   setArchivedPagesOpen: (archivedPagesOpen) => set({ archivedPagesOpen }),
@@ -36,6 +41,13 @@ export const createUiSlice = (set, get) => ({
   },
 
   setEditingRepeatedTaskId: (editingRepeatedTaskId) => set({ editingRepeatedTaskId }),
+  openRecurringTaskCreator: (draft = {}) =>
+    set({
+      recurringTasksOpen: true,
+      editingRepeatedTaskId: null,
+      recurringTaskDraft: draft
+    }),
+  clearRecurringTaskDraft: () => set({ recurringTaskDraft: null }),
 
   setTheme: async (theme) => {
     localStorage.setItem("stones-theme", theme);

@@ -146,7 +146,9 @@ export function TaskDetailPanel() {
           <p className="text-xs font-black uppercase tracking-wide text-stone-600 dark:text-[#7a7670]">
             {isVirtual ? "Repeating Task Details" : "Task details"}
           </p>
-          <h3 className="truncate text-xl font-black">{page?.title ?? (isVirtual ? "Repeating Schedule" : "Workspace")}</h3>
+          <h3 className="truncate text-xl font-black">
+            {page?.title ?? (isVirtual ? "Repeating Schedule" : task.pageId === "system-calendar" ? "Calendar" : "Workspace")}
+          </h3>
         </div>
         <IconButton icon={X} title="Close details" onClick={() => setSelectedTask(undefined)} />
       </div>
@@ -327,7 +329,7 @@ export function TaskDetailPanel() {
           </button>
         )}
         {source?.type === "note" ? <div className="rounded-lg border-[3px] border-black bg-[#fff1b8] p-3 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]"><p className="mb-1 text-xs font-black uppercase tracking-wide text-stone-600 dark:text-[#7a7670]">Source note</p><p className="line-clamp-4 text-sm font-bold text-stone-700 dark:text-[#7a7670]">{source.content.text}</p></div> : null}
-        {!isVirtual && task.pageId !== "system-calendar" && (
+        {!isVirtual && task.pageId !== "system-calendar" && page && !page.archived && (
           <button className="nb-button" onClick={() => { setActivePage(task.pageId); setSelectedTask(undefined); }} type="button"><Workflow size={16} />Open Page</button>
         )}
       </div>

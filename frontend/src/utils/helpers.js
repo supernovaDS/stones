@@ -17,26 +17,62 @@ export function taskMatchesFilter(task, filter) {
 // ── Calendar helpers ────────────────────────────────────────────
 
 export function getCalendarDays(cursor, force42 = false) {
-  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-  const last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
-  const start = new Date(first);
-  start.setDate(first.getDate() - first.getDay());
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const length = force42 ? 42 : Math.ceil((firstDayOfWeek + daysInMonth) / 7) * 7;
 
-  let length = 42;
-  if (!force42) {
-    const totalDaysNeeded = first.getDay() + last.getDate();
-    length = totalDaysNeeded > 35 ? 42 : 35;
-  }
-
-  return Array.from({ length }, (_, index) => {
-    const day = new Date(start);
-    day.setDate(start.getDate() + index);
-    return day;
-  });
+  return Array.from(
+    { length },
+    (_, index) => new Date(year, month, 1 - firstDayOfWeek + index)
+  );
 }
 
 export function shiftMonth(date, amount) {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+}
+
+export function parseLocalIsoDate(dateStr) {
+  if (!dateStr || typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
+    return null;
+  }
+  const [year, month, day] = dateStr.slice(0, 10).split("-").map(Number);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+export function addDaysIso(dateStr, deltaDays) {
+  const base = parseLocalIsoDate(dateStr) || parseLocalIsoDate(todayIso()) || new Date();
+  return toLocalDateString(
+    new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays)
+  );
+}
+
+export function getWeekDays(anchor) {
+  let base = null;
+  if (anchor instanceof Date && !Number.isNaN(anchor.getTime())) {
+    base = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+  } else if (typeof anchor === "string") {
+    base = parseLocalIsoDate(toDateInput(anchor) || anchor);
+  }
+  if (!base) {
+    const now = new Date();
+    base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  const sundayStart = base.getDate() - base.getDay();
+  return Array.from(
+    { length: 7 },
+    (_, index) => new Date(base.getFullYear(), base.getMonth(), sundayStart + index)
+  );
 }
 
 export function priorityDot(priority) {

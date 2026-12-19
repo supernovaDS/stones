@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   formatShortDate,
+  formatTime,
   isOverdue,
   toDateInput,
   toInputDate,
   toLocalDateFromIso,
   toLocalDateString,
+  toTimeInput,
   todayIso
 } from "../src/utils/date";
+import { addDaysIso, getCalendarDays, getWeekDays, parseLocalIsoDate } from "../src/utils/helpers";
 import {
   deterministicRepeatId,
   finalizePausedRangesForEnd,
@@ -52,6 +55,69 @@ describe("Date utilities timezone-offset handling (Finding #27)", () => {
     expect(toLocalDateFromIso("2026-07-04")).toBe("2026-07-04");
     expect(isOverdue("2000-01-01T00:00:00Z")).toBe(true);
     expect(isOverdue("2099-01-01T00:00:00Z")).toBe(false);
+  });
+
+  it("handles Date instances and invalid non-string inputs safely, and extracts explicit times only", () => {
+    const sampleDate = new Date(2026, 4, 10, 9, 5);
+    expect(toDateInput(sampleDate)).toBe("2026-05-10");
+    expect(toInputDate(sampleDate)).toBe("2026-05-10T09:05");
+    expect(toTimeInput(sampleDate)).toBe("09:05");
+    expect(toLocalDateFromIso(sampleDate)).toBe("2026-05-10");
+    expect(isOverdue(new Date(2000, 0, 1))).toBe(true);
+    expect(isOverdue(new Date(2099, 0, 1))).toBe(false);
+
+    for (const invalid of [null, undefined, 123, {}, new Date("invalid")]) {
+      expect(() => toDateInput(invalid)).not.toThrow();
+      expect(() => toInputDate(invalid)).not.toThrow();
+      expect(() => toTimeInput(invalid)).not.toThrow();
+      expect(() => formatTime(invalid)).not.toThrow();
+      expect(() => toLocalDateFromIso(invalid)).not.toThrow();
+      expect(() => isOverdue(invalid)).not.toThrow();
+      expect(toDateInput(invalid)).toBe("");
+      expect(toInputDate(invalid)).toBe("");
+      expect(toTimeInput(invalid)).toBe("");
+      expect(formatTime(invalid)).toBe("");
+      expect(toLocalDateFromIso(invalid)).toBe("");
+      expect(isOverdue(invalid)).toBe(false);
+    }
+
+    expect(toTimeInput("2026-05-10")).toBe("");
+    expect(formatTime("2026-05-10")).toBe("");
+    expect(toTimeInput("2026-05-10T14:30")).toBe("14:30");
+    expect(formatTime("2026-05-10T14:30")).toMatch(/\d/);
+  });
+
+  it("computes exact calendar row counts in getCalendarDays without phantom rows", () => {
+    const feb2026 = getCalendarDays(new Date(2026, 1, 1));
+    expect(feb2026).toHaveLength(28);
+    expect(toLocalDateString(feb2026[0])).toBe("2026-02-01");
+    expect(toLocalDateString(feb2026[27])).toBe("2026-02-28");
+    expect(getCalendarDays(new Date(2026, 1, 1), true)).toHaveLength(42);
+
+    expect(getCalendarDays(new Date(2026, 5, 1))).toHaveLength(35);
+    expect(getCalendarDays(new Date(2026, 4, 1))).toHaveLength(42);
+  });
+
+  it("parses ISO dates, shifts days across month/year/leap boundaries, and builds 7-day Sunday-Saturday weeks", () => {
+    expect(parseLocalIsoDate("2026-02-29")).toBeNull();
+    expect(parseLocalIsoDate("2024-02-29")).not.toBeNull();
+    expect(parseLocalIsoDate("invalid")).toBeNull();
+
+    expect(addDaysIso("2026-02-28", 1)).toBe("2026-03-01");
+    expect(addDaysIso("2024-02-28", 1)).toBe("2024-02-29");
+    expect(addDaysIso("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysIso("2026-01-01", -1)).toBe("2025-12-31");
+
+    // 2026-12-19 is Saturday -> week is Dec 13 (Sun) .. Dec 19 (Sat)
+    const weekDec = getWeekDays("2026-12-19").map(toLocalDateString);
+    expect(weekDec).toHaveLength(7);
+    expect(weekDec[0]).toBe("2026-12-13");
+    expect(weekDec[6]).toBe("2026-12-19");
+
+    // 2026-12-01 is Tuesday -> crosses November boundary: Nov 29 .. Dec 5
+    const weekCross = getWeekDays("2026-12-01").map(toLocalDateString);
+    expect(weekCross[0]).toBe("2026-11-29");
+    expect(weekCross[6]).toBe("2026-12-05");
   });
 });
 

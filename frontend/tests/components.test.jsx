@@ -6,6 +6,7 @@ import { ArchivedPagesModal } from "../src/components/modals/ArchivedPagesModal"
 import { RecycleBinModal } from "../src/components/modals/RecycleBinModal";
 import { RecurringTasksModal } from "../src/components/modals/RecurringTasksModal";
 import { TaskDetailPanel } from "../src/components/modals/TaskDetailPanel";
+import { TaskModal } from "../src/components/modals/TaskModal";
 import { UnarchivePageModal } from "../src/components/modals/UnarchivePageModal";
 import { SyncStatusIndicator } from "../src/components/sync/SyncStatusIndicator";
 import { Checkbox } from "../src/components/ui/Checkbox";
@@ -14,6 +15,7 @@ import { CalendarView } from "../src/components/views/CalendarView";
 import { clearLocalWorkspaceData } from "../src/db/schema";
 import { useAppStore } from "../src/store/useAppStore";
 import { formatShortDate, todayIso } from "../src/utils/date";
+import { addDaysIso, getWeekDays } from "../src/utils/helpers";
 
 function setNativeValue(element, value) {
   const proto =
@@ -31,10 +33,15 @@ function setNativeValue(element, value) {
 }
 
 describe("UI Components & Modals", () => {
+  const initialStoreActions = Object.fromEntries(
+    Object.entries(useAppStore.getState()).filter(([, val]) => typeof val === "function")
+  );
   let container;
   let root;
 
   beforeEach(async () => {
+    localStorage.removeItem("stones-calendar-view");
+    useAppStore.setState(initialStoreActions);
     await clearLocalWorkspaceData();
     useAppStore.getState().resetWorkspaceState();
     container = document.createElement("div");
@@ -43,12 +50,14 @@ describe("UI Components & Modals", () => {
   });
 
   afterEach(async () => {
+    localStorage.removeItem("stones-calendar-view");
     if (root) {
       await act(async () => {
         root.unmount();
       });
     }
     container?.remove();
+    useAppStore.setState(initialStoreActions);
     useAppStore.getState().resetWorkspaceState();
     vi.restoreAllMocks();
   });
@@ -677,5 +686,537 @@ describe("UI Components & Modals", () => {
     });
     expect(addSpy).toHaveBeenCalledTimes(1);
     expect(addSpy.mock.calls[0][0].daysOfWeek).toEqual([1, 3, 5]);
+  });
+
+  it("CalendarView fixes card background exclusivity, deleted-task filtering, priority/time sorting, pagination reset, batched month switching, TaskModal deadline, and TaskDetailPanel Calendar header", async () => {
+    const today = todayIso();
+    const mkTask = (id, title, { priority = "medium", time = "", completed = false, failed = false, deleted = false } = {}) => ({
+      id,
+      pageId: "system-calendar",
+      type: "task",
+      order: 1,
+      deleted,
+      content: { title, notes: "", subtasks: [], dependencyIds: [] },
+      metadata: {
+        priority,
+        completed,
+        failed,
+        deadline: time ? `${today}T${time}` : today
+      }
+    });
+
+    const tDeleted = mkTask("t_del", "Ghost Deleted Task", { priority: "high", deleted: true });
+    const tFailed = mkTask("t_fail", "Failed Task", { priority: "high", failed: true });
+    const tDone = mkTask("t_done", "Completed Task", { priority: "high", completed: true });
+    const tMed = mkTask("t_med", "Open Medium", { priority: "medium" });
+    const tHighUntimed = mkTask("t_high_untimed", "Open High Untimed", { priority: "high" });
+    const tHighTimed = mkTask("t_high_timed", "Open High Timed", { priority: "high", time: "09:15" });
+
+    useAppStore.setState({
+      pages: [],
+      blocks: [tDeleted, tFailed, tDone, tMed, tHighUntimed, tHighTimed]
+    });
+
+    await act(async () => {
+      root.render(<CalendarView />);
+    });
+
+    const aside = container.querySelector("aside");
+    expect(aside.textContent).not.toContain("Ghost Deleted Task");
+
+    // Page 1 shows open tasks sorted before settled, high before medium, timed before untimed
+    const cardsPage1 = [...aside.querySelectorAll("div.bento-card")];
+    expect(cardsPage1).toHaveLength(4);
+    expect(cardsPage1[0].textContent).toContain("Open High Timed");
+    expect(cardsPage1[0].className).toContain("bg-white");
+    expect(cardsPage1[1].textContent).toContain("Open High Untimed");
+    expect(cardsPage1[2].textContent).toContain("Open Medium");
+    expect(cardsPage1[3].textContent).toContain("Completed Task");
+    expect(cardsPage1[3].className).toContain("bg-emerald-50/50");
+    expect(cardsPage1[3].className).not.toContain("bg-white");
+
+    // Switch to Page 2 for Failed Task and verify exclusive failed styling
+    const page2Btn = aside.querySelector('button[aria-label="Page 2"]');
+    expect(page2Btn).toBeTruthy();
+    await act(async () => {
+      page2Btn.click();
+    });
+    const cardsPage2 = [...aside.querySelectorAll("div.bento-card")];
+    expect(cardsPage2).toHaveLength(1);
+    expect(cardsPage2[0].textContent).toContain("Failed Task");
+    expect(cardsPage2[0].className).toContain("bg-red-50/50");
+    expect(cardsPage2[0].className).not.toContain("bg-white");
+
+    // Clear tasks to 0, then add 1 task -> pagination resets cleanly to page 1 without blank view
+    await act(async () => {
+      useAppStore.setState({ blocks: [] });
+    });
+    expect(aside.textContent).toContain("No tasks scheduled.");
+
+    await act(async () => {
+      useAppStore.setState({ blocks: [mkTask("t_fresh", "Fresh Task", { priority: "low" })] });
+    });
+    expect(aside.textContent).toContain("Fresh Task");
+
+    // Batched double-click on Next Month advances 2 full months
+    const headerTitle = container.querySelector("div.calendar-header h3");
+    const now = new Date();
+    const month1 = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthPlus2 = new Date(now.getFullYear(), now.getMonth() + 2, 1);
+    expect(headerTitle.textContent).toBe(
+      month1.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    );
+
+    const nextMonthBtn = container.querySelector('div.calendar-header button[aria-label="Next month"]');
+    await act(async () => {
+      nextMonthBtn.click();
+      nextMonthBtn.click();
+    });
+    expect(headerTitle.textContent).toBe(
+      monthPlus2.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    );
+
+    // Ensure a month with an adjacent-month cell exists, then click it to navigate cursor to its month
+    let adjacentCell = container.querySelector("button.calendar-cell.opacity-45");
+    if (!adjacentCell) {
+      await act(async () => {
+        nextMonthBtn.click();
+      });
+      adjacentCell = container.querySelector("button.calendar-cell.opacity-45");
+    }
+    expect(adjacentCell).toBeTruthy();
+    const prevHeader = headerTitle.textContent;
+    await act(async () => {
+      adjacentCell.click();
+    });
+    expect(headerTitle.textContent).not.toBe(prevHeader);
+
+    // TaskModal: preserves date-only deadline without T23:59, and initializes from datetime
+    const onSubmitSpy = vi.fn();
+    await act(async () => {
+      root.render(
+        <TaskModal
+          key="date-only"
+          initialParams={{ deadline: "2026-06-15", pageId: "system-calendar" }}
+          onClose={() => {}}
+          onSubmit={onSubmitSpy}
+        />
+      );
+    });
+    const modalTitleInput = container.querySelector("form input:not([type])") || container.querySelector("form input");
+    await act(async () => {
+      setNativeValue(modalTitleInput, "Date Only Task");
+      modalTitleInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(onSubmitSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: "Date Only Task",
+        deadline: "2026-06-15",
+        pageId: "system-calendar"
+      })
+    );
+
+    const onSubmitTimedSpy = vi.fn();
+    await act(async () => {
+      root.render(
+        <TaskModal
+          key="timed"
+          initialParams={{ deadline: "2026-06-15T14:30", pageId: "system-calendar" }}
+          onClose={() => {}}
+          onSubmit={onSubmitTimedSpy}
+        />
+      );
+    });
+    const timedTitleInput = container.querySelector("form input");
+    await act(async () => {
+      setNativeValue(timedTitleInput, "Timed Task");
+      timedTitleInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(onSubmitTimedSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: "Timed Task",
+        deadline: "2026-06-15T14:30"
+      })
+    );
+
+    // TaskDetailPanel shows "Calendar" heading and omits "Open Page" for system-calendar tasks
+    const calTask = mkTask("t_cal_detail", "Cal Detail");
+    useAppStore.setState({ blocks: [calTask], pages: [], selectedTaskId: "t_cal_detail" });
+    await act(async () => {
+      root.render(<TaskDetailPanel />);
+    });
+    expect(container.querySelector("aside h3").textContent.trim()).toBe("Calendar");
+    expect(container.textContent).not.toContain("Open Page");
+  });
+
+  it("CalendarView supports Today jump, Month/Year picker, Week view, Filters & legend, Inline Quick-Add, quick actions, Drag-and-Drop, Keyboard nav, and Unscheduled Drawer (#1,#2,#3,#4,#5,#7,#9)", async () => {
+    const today = todayIso();
+    const tomorrow = addDaysIso(today, 1);
+    const yesterday = addDaysIso(today, -1);
+    const weekDates = getWeekDays(today).map((d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    });
+    const otherDayInMonthOrWeek = weekDates.find((d) => d !== today && d !== tomorrow) || tomorrow;
+
+    const makeDT = () => {
+      const store = {};
+      return {
+        effectAllowed: "all",
+        dropEffect: "move",
+        setData: (k, v) => {
+          store[k] = String(v);
+        },
+        getData: (k) => store[k] || ""
+      };
+    };
+
+    const dragAndDrop = async (sourceEl, targetEl) => {
+      const dt = makeDT();
+      await act(async () => {
+        const dragStart = new Event("dragstart", { bubbles: true });
+        Object.defineProperty(dragStart, "dataTransfer", { value: dt });
+        sourceEl.dispatchEvent(dragStart);
+
+        const dragOver = new Event("dragover", { bubbles: true, cancelable: true });
+        Object.defineProperty(dragOver, "dataTransfer", { value: dt });
+        targetEl.dispatchEvent(dragOver);
+
+        const drop = new Event("drop", { bubbles: true, cancelable: true });
+        Object.defineProperty(drop, "dataTransfer", { value: dt });
+        targetEl.dispatchEvent(drop);
+
+        sourceEl.dispatchEvent(new Event("dragend", { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 20));
+      });
+    };
+
+    const pageWork = { id: "p_work", title: "Work Hub", archived: false };
+    const timedTodayTask = {
+      id: "task_timed",
+      pageId: "p_work",
+      type: "task",
+      order: 1,
+      content: { title: "Morning Sync", notes: "", subtasks: [], dependencyIds: [] },
+      metadata: {
+        priority: "high",
+        completed: false,
+        failed: false,
+        deadline: `${today}T09:30`
+      }
+    };
+    const overdueTask = {
+      id: "task_overdue",
+      pageId: "system-calendar",
+      type: "task",
+      order: 2,
+      content: { title: "Overdue Bill", notes: "", subtasks: [], dependencyIds: [] },
+      metadata: {
+        priority: "medium",
+        completed: false,
+        failed: false,
+        deadline: yesterday
+      }
+    };
+    const completedTodayTask = {
+      id: "task_done",
+      pageId: "system-calendar",
+      type: "task",
+      order: 3,
+      content: { title: "Done Chore", notes: "", subtasks: [], dependencyIds: [] },
+      metadata: {
+        priority: "low",
+        completed: true,
+        failed: false,
+        deadline: today
+      }
+    };
+    const undatedTask = {
+      id: "task_undated",
+      pageId: "p_work",
+      type: "task",
+      order: 4,
+      content: { title: "Backlog Cleanup", notes: "", subtasks: [], dependencyIds: [] },
+      metadata: {
+        priority: "high",
+        completed: false,
+        failed: false
+      }
+    };
+    const recurringTpl = {
+      id: "tpl_cal_repeat",
+      type: "recurring_template",
+      content: { title: "Evening Stretch", notes: "", subtasks: [] },
+      metadata: {
+        status: "active",
+        priority: "medium",
+        recurrence: "daily",
+        startDate: yesterday,
+        deadlineTime: "18:00"
+      }
+    };
+
+    const openTaskModalSpy = vi.fn();
+    useAppStore.setState({
+      pages: [pageWork],
+      blocks: [timedTodayTask, overdueTask, completedTodayTask, undatedTask, recurringTpl],
+      openTaskModal: openTaskModalSpy
+    });
+
+    await act(async () => {
+      root.render(<CalendarView />);
+    });
+
+    // #1 Today button & Month/Year picker
+    const todayBtn = [...container.querySelectorAll("div.calendar-header button")].find(
+      (b) => b.textContent.trim() === "Today"
+    );
+    expect(todayBtn).toBeTruthy();
+    expect(todayBtn.disabled).toBe(true);
+
+    const pickerTrigger = container.querySelector('div.calendar-header button[aria-haspopup="dialog"]');
+    await act(async () => {
+      pickerTrigger.click();
+    });
+    const prevYearBtn = container.querySelector('button[aria-label="Previous year"]');
+    await act(async () => {
+      prevYearBtn.click();
+    });
+    const julBtn = [...container.querySelectorAll('div[role="dialog"] button')].find(
+      (b) => b.textContent.trim() === "Jul"
+    );
+    await act(async () => {
+      julBtn.click();
+    });
+    expect(container.querySelector("div.calendar-header h3").textContent).toContain("July");
+    expect(todayBtn.disabled).toBe(false);
+
+    await act(async () => {
+      todayBtn.click();
+    });
+    const now = new Date();
+    expect(container.querySelector("div.calendar-header h3").textContent).toBe(
+      now.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    );
+    expect(todayBtn.disabled).toBe(true);
+
+    // #4 Filters & Legend
+    expect(container.querySelector('section[aria-label="Calendar filters and legend"]').textContent).toContain("High");
+    const statusSelect = container.querySelector('select[aria-label="Filter by status"]');
+    const sourceSelect = container.querySelector('select[aria-label="Filter by source"]');
+
+    await act(async () => {
+      setNativeValue(statusSelect, "completed");
+      statusSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const aside = container.querySelector("aside");
+    expect(aside.textContent).toContain("Done Chore");
+    expect(aside.textContent).not.toContain("Morning Sync");
+
+    await act(async () => {
+      setNativeValue(statusSelect, "all");
+      statusSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      setNativeValue(sourceSelect, "repeating");
+      sourceSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(aside.textContent).toContain("Evening Stretch (Repeating)");
+    expect(aside.textContent).not.toContain("Morning Sync");
+
+    await act(async () => {
+      setNativeValue(sourceSelect, "page:p_work");
+      sourceSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(aside.textContent).toContain("Morning Sync");
+    expect(aside.textContent).not.toContain("Evening Stretch");
+
+    const clearFilterBtn = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent.trim() === "Clear"
+    );
+    await act(async () => {
+      clearFilterBtn.click();
+    });
+    expect(aside.textContent).toContain("Morning Sync");
+    expect(aside.textContent).toContain("Evening Stretch");
+
+    // #9 Unscheduled Tasks Drawer + #3 Drag from Drawer
+    const drawerToggle = container.querySelector('section[aria-label="Unscheduled tasks"] button[aria-expanded]');
+    expect(drawerToggle).toBeTruthy();
+    expect(drawerToggle.textContent).toContain("1");
+    await act(async () => {
+      drawerToggle.click();
+    });
+    expect(container.querySelector('section[aria-label="Unscheduled tasks"]').textContent).toContain("Backlog Cleanup");
+
+    const scheduleForTodayBtn = [...container.querySelectorAll('section[aria-label="Unscheduled tasks"] button')].find(
+      (b) => b.textContent.includes("Schedule for")
+    );
+    await act(async () => {
+      scheduleForTodayBtn.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(useAppStore.getState().blocks.find((b) => b.id === "task_undated").metadata.deadline).toBe(today);
+    expect(aside.textContent).toContain("Backlog Cleanup");
+
+    // #3 Drag-and-Drop regular timed task & virtual recurring task across days
+    const targetDayCell = container.querySelector(`button.calendar-cell[data-date="${otherDayInMonthOrWeek}"]`);
+    expect(targetDayCell).toBeTruthy();
+    const timedCard = [...aside.querySelectorAll("div.bento-card")].find((el) =>
+      el.textContent.includes("Morning Sync")
+    );
+    await dragAndDrop(timedCard, targetDayCell);
+    expect(useAppStore.getState().blocks.find((b) => b.id === "task_timed").metadata.deadline).toBe(
+      `${otherDayInMonthOrWeek}T09:30`
+    );
+
+    const repeatCard = [...aside.querySelectorAll("div.bento-card")].find((el) =>
+      el.textContent.includes("Evening Stretch")
+    );
+    await dragAndDrop(repeatCard, targetDayCell);
+    await vi.waitFor(() => {
+      const reschedInst = useAppStore
+        .getState()
+        .blocks.find((b) => b.id === `instance_tpl_cal_repeat_${today}`);
+      expect(reschedInst?.content?.rescheduledTo).toBe(`${otherDayInMonthOrWeek}T18:00`);
+    });
+
+    // #5 Inline Quick-Add, Move to tomorrow, Delete, and Repeating shortcut
+    const quickInput = aside.querySelector('input[aria-label="Quick add task"]');
+    const quickForm = quickInput.closest("form");
+    await act(async () => {
+      setNativeValue(quickInput, "Inline Quick Task");
+      quickInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      quickForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    const quickBlock = useAppStore
+      .getState()
+      .blocks.find((b) => b.content?.title === "Inline Quick Task");
+    expect(quickBlock?.metadata?.deadline).toBe(today);
+    expect(aside.textContent).toContain("Inline Quick Task");
+
+    const quickCard = [...aside.querySelectorAll("div.bento-card")].find((el) =>
+      el.textContent.includes("Inline Quick Task")
+    );
+    await act(async () => {
+      quickCard.querySelector('button[aria-label="Move to tomorrow"]').click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(
+      useAppStore.getState().blocks.find((b) => b.id === quickBlock.id)?.metadata?.deadline
+    ).toBe(tomorrow);
+
+    // Delete Backlog Cleanup from today
+    const backlogCard = [...aside.querySelectorAll("div.bento-card")].find((el) =>
+      el.textContent.includes("Backlog Cleanup")
+    );
+    await act(async () => {
+      backlogCard.querySelector('button[aria-label="Delete task"]').click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(useAppStore.getState().blocks.some((b) => b.id === "task_undated")).toBe(false);
+
+    // Clicking Repeating pre-fills selectedDay in RecurringTasksModal
+    const repeatCreateBtn = [...aside.querySelectorAll("button")].find((b) =>
+      b.textContent.includes("Repeating")
+    );
+    await act(async () => {
+      repeatCreateBtn.click();
+    });
+    expect(useAppStore.getState().recurringTasksOpen).toBe(true);
+    expect(useAppStore.getState().recurringTaskDraft).toEqual({ startDate: today });
+
+    // Mount RecurringTasksModal alongside and verify startDate is pre-filled, then reset recurringTasksOpen
+    const modalMount = document.createElement("div");
+    document.body.appendChild(modalMount);
+    const modalRoot = createRoot(modalMount);
+    try {
+      await act(async () => {
+        modalRoot.render(<RecurringTasksModal onClose={() => useAppStore.getState().setRecurringTasksOpen(false)} />);
+      });
+      const recStartDateInput = modalMount.querySelector('input[type="date"]');
+      expect(modalMount.textContent).toContain("New Recurring Task");
+      expect(recStartDateInput.value).toBe(today);
+    } finally {
+      await act(async () => {
+        modalRoot.unmount();
+      });
+      modalMount.remove();
+      useAppStore.setState({ recurringTasksOpen: false });
+    }
+
+    // #2 Week View toggle & localStorage persistence
+    const weekBtn = [...container.querySelectorAll('div[role="group"] button')].find(
+      (b) => b.textContent.trim() === "Week"
+    );
+    await act(async () => {
+      weekBtn.click();
+    });
+    expect(localStorage.getItem("stones-calendar-view")).toBe("week");
+    const weekSection = container.querySelector('section[aria-label="Week view"]');
+    expect(weekSection).toBeTruthy();
+    expect(weekSection.querySelectorAll("[data-date]")).toHaveLength(7);
+    expect(weekSection.textContent).toContain("Morning Sync");
+    if (weekDates.includes(tomorrow)) {
+      expect(weekSection.textContent).toContain("Inline Quick Task");
+    }
+
+    const nextWeekBtn = container.querySelector('div.calendar-header button[aria-label="Next week"]');
+    await act(async () => {
+      nextWeekBtn.click();
+    });
+    const nextWeekFirstDate = [...weekSection.querySelectorAll("[data-date]")][0].getAttribute("data-date");
+    expect(nextWeekFirstDate).toBe(addDaysIso(weekDates[0], 7));
+    if (!weekDates.includes(tomorrow)) {
+      expect(weekSection.textContent).toContain("Inline Quick Task");
+    }
+
+    // Switch back to Month mode for keyboard nav check
+    const monthBtn = [...container.querySelectorAll('div[role="group"] button')].find(
+      (b) => b.textContent.trim() === "Month"
+    );
+    await act(async () => {
+      monthBtn.click();
+    });
+
+    // #7 Keyboard Navigation + input/modal guard
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "t", bubbles: true }));
+    });
+    expect(
+      container.querySelector(`button.calendar-cell[data-date="${today}"]`).getAttribute("aria-pressed")
+    ).toBe("true");
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(
+      container
+        .querySelector('button.calendar-cell[aria-pressed="true"]')
+        ?.getAttribute("data-date")
+    ).toBe(tomorrow);
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true }));
+    });
+    expect(openTaskModalSpy).toHaveBeenCalledWith({ deadline: tomorrow, pageId: "system-calendar" });
+
+    // Shortcuts ignored while focused inside an <input>
+    const callCountBeforeInputKey = openTaskModalSpy.mock.calls.length;
+    const inputEl = container.querySelector('input[aria-label="Quick add task"]');
+    inputEl.focus();
+    await act(async () => {
+      inputEl.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true }));
+    });
+    expect(openTaskModalSpy).toHaveBeenCalledTimes(callCountBeforeInputKey);
   });
 });
