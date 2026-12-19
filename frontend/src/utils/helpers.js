@@ -33,48 +33,6 @@ export function shiftMonth(date, amount) {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1);
 }
 
-export function parseLocalIsoDate(dateStr) {
-  if (!dateStr || typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
-    return null;
-  }
-  const [year, month, day] = dateStr.slice(0, 10).split("-").map(Number);
-  const parsed = new Date(year, month - 1, day);
-  if (
-    Number.isNaN(parsed.getTime()) ||
-    parsed.getFullYear() !== year ||
-    parsed.getMonth() !== month - 1 ||
-    parsed.getDate() !== day
-  ) {
-    return null;
-  }
-  return parsed;
-}
-
-export function addDaysIso(dateStr, deltaDays) {
-  const base = parseLocalIsoDate(dateStr) || parseLocalIsoDate(todayIso()) || new Date();
-  return toLocalDateString(
-    new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays)
-  );
-}
-
-export function getWeekDays(anchor) {
-  let base = null;
-  if (anchor instanceof Date && !Number.isNaN(anchor.getTime())) {
-    base = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
-  } else if (typeof anchor === "string") {
-    base = parseLocalIsoDate(toDateInput(anchor) || anchor);
-  }
-  if (!base) {
-    const now = new Date();
-    base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  }
-  const sundayStart = base.getDate() - base.getDay();
-  return Array.from(
-    { length: 7 },
-    (_, index) => new Date(base.getFullYear(), base.getMonth(), sundayStart + index)
-  );
-}
-
 export function priorityDot(priority) {
   if (priority === "high") return "bg-[#ff5a5f]";
   if (priority === "low") return "bg-[#2ef2a6]";

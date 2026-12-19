@@ -32,13 +32,13 @@
 
 Most productivity tools make you choose between fast local apps that trap your data on one machine and cloud workspaces that lag on every click or break offline.
 
-**Stones** brings **block-based pages**, **dependency-aware task management**, **virtual recurring schedules**, a **Month/Week interactive calendar**, and **LeetCode-style habit analytics** together in a tactile **Neo-Brutalist Bento UI** (with instant Light & Dark Mode switching). Every edit commits optimistically to memory and **IndexedDB** in under a millisecond, then synchronizes transparently across devices through **Supabase** with strict multi-account isolation.
+**Stones** brings **block-based pages**, **dependency-aware task management**, **virtual recurring schedules**, an **interactive monthly calendar**, and **LeetCode-style habit analytics** together in a tactile **Neo-Brutalist Bento UI** (with instant Light & Dark Mode switching). Every edit commits optimistically to memory and **IndexedDB** in under a millisecond, then synchronizes transparently across devices through **Supabase** with strict multi-account isolation.
 
 | View | Purpose | Highlights |
 | :--- | :--- | :--- |
 | **Workspace** | Modular page canvas | 7 block types, collapsible sections, multi-block cut/paste clipboard, block & page archiving, custom right-click context menu |
 | **Task List** | Unified command center | Persistent status filters (`Open`, `Today`, `Overdue`, `Upcoming`, `Failed`, `Done`, `All`) & multi-criteria sorting |
-| **Calendar** | Visual scheduling & planning | Month & Week views, drag-and-drop rescheduling, filters & legend, inline quick-add, keyboard navigation, Unscheduled backlog drawer |
+| **Calendar** | Visual scheduling & planning | Adaptive monthly grid, status & priority dot tooltips, paginated day-detail sidebar sorted by status/priority/time, direct day task creation |
 | **Insights** | Honest habit analytics | Responsive month-clustered completion heatmap (`Current` rolling year + archive years) & 7 live KPIs including streaks and fail rate |
 
 ---
@@ -56,16 +56,14 @@ Compose pages using specialized blocks from the floating **`+`** menu:
 - **Image Gallery Block**: Multi-image carousel with WebWorker client-side image compression (`browser-image-compression`), captions, **Zoom** (`Shift + Scroll` or toolbar), **90° Rotation**, **Drag Panning**, and a **Fullscreen Lightbox**.
 
 ### 2. Smart Tasks & Virtual Recurrence Engine
-- **Virtual Repeating Schedules**: Configure `Daily`, `Weekdays (Mon–Fri)`, `Weekly`, `Monthly`, or `Custom` (every *N* days/weeks/months) schedules with optional **multi-day weekday selection**, start/end dates, due times, default subtasks, and live **"Next occurrences"** previews — synthesized on demand in $O(1)$ indexed lookups without flooding the database.
-- **Full Lifecycle Control**: **Pause** & **Resume** (tracking paused date ranges so paused intervals never spawn phantom overdue tasks), **End**, **Restart**, **Duplicate**, **Split-Edit** (*apply changes to future occurrences only while preserving past history*), and **Two-Mode Deletion** (*future only* vs *delete everything*).
-- **Per-Occurrence Overrides**: **Skip** a single date, **Reschedule** an occurrence (or drag it onto a new Calendar date), edit per-day notes/subtasks, and inspect **per-template streaks & completion rates**.
+- **Virtual Repeating Schedules**: Configure `Daily`, `Weekdays (Mon–Fri)`, `Weekly`, `Monthly`, or `Custom` (every *N* days/weeks/months) schedules with start/end dates, due times, and default subtasks — synthesized on demand in $O(1)$ indexed lookups without flooding the database.
+- **Lifecycle Control**: **Pause** & **Resume** (tracking paused date ranges so paused intervals never spawn phantom overdue tasks, and ending or deleting a paused schedule cuts off cleanly from its pause date), **End**, **Edit**, and **Two-Mode Deletion** (*future only* vs *delete everything*).
+- **Per-Occurrence Subtasks**: Customize and check off subtasks for an individual recurring date (`recurring_instance`) without mutating the parent template.
 - **Dependencies, Subtask Guards & Fail Tracking**: Cycle-checked task dependencies block premature completion; finishing all subtasks auto-completes the parent task (and unchecking re-opens it); explicit **Fail Task** tracking keeps analytics honest.
 
-### 3. Interactive Month & Week Calendar
-- Switch seamlessly between **Month** and **Week** grids (persisted across reloads) or jump instantly with the **Month/Year Picker** and **`Today` (`T`)** button.
-- Filter visible tasks by **Status**, **Priority**, and **Source** (*One-off*, *Repeating*, *Calendar only*, or any *Workspace Page*).
-- **Drag and drop** tasks — including virtual repeating occurrences and unscheduled backlog items — directly onto any day cell to reschedule while preserving due times.
-- Open the collapsible **Unscheduled Tasks** drawer to schedule undated tasks in one click, or quick-add directly from the day sidebar.
+### 3. Interactive Monthly Calendar
+- Navigate across months with exact 4-, 5-, or 6-row calendar grids, clickable adjacent-month dates, distinct **Today** badge and **Selected** ring highlights, and descriptive status/priority dot tooltips.
+- Inspect any selected day in the paginated right sidebar (`4` tasks per page, sorted by open/completed/failed status, priority, and due time), toggle completion or failure inline, and create calendar tasks for the selected day.
 
 ### 4. Workspace Safety, Archiving & Multi-Account Isolation
 - **Page & Block Archiving**: Detach completed pages into a searchable **Archived Pages** modal and restore them later to an existing section, a new section, or the top-level root. Archive individual blocks inline into a page's collapsible archive drawer.
@@ -105,10 +103,6 @@ Stones now ships with a dedicated, standalone **Design System & Component Studio
 | **Global** | `Ctrl + K` / `Cmd + K` | Toggle **Command Palette** (`/recurring`, `/recovery`, `/archived-pages`, `/archive-page`, page jump) |
 | **Global** | `Ctrl + Z` / `Cmd + Z` | **Global Undo** (active when focus is outside text inputs / rich editors) |
 | **Global** | `Escape` | Close the topmost open modal, Command Palette, Task Detail Panel, or mobile sidebar |
-| **Calendar View** | `←` `→` `↑` `↓` | Move selected date by ±1 day or ±1 week |
-| **Calendar View** | `PageUp` / `PageDown` | Navigate to previous / next month (or week in Week view) |
-| **Calendar View** | `T` | Jump to **Today** |
-| **Calendar View** | `N` | Open **New Task** modal pre-filled for the selected date |
 | **Workspace** | `Right-Click` *(on any block)* | Open custom **Block Context Menu** (Move, Duplicate, Cut, Copy/Paste, Archive, Delete, Task actions) |
 | **Workspace** | `Double-Click` *(sidebar page)* | Rename page inline |
 | **Image Block** | `Shift + Scroll` &amp; Drag | Smooth zoom (`0.5×–5×`) and pan |
@@ -221,7 +215,7 @@ npm run preview
 Stones ships with automated regression suites across all three surfaces:
 
 ```bash
-# Frontend suite (68 tests: date/recurrence, security, store state, sync/auth, UI components, challenger edge cases)
+# Frontend suite (63 tests: date/recurrence, security, store state, sync/auth, UI components, challenger edge cases)
 npm --prefix frontend test
 
 # Backend suite (8 tests: /api/health, 404, CORS allowlist/wildcard safety, malformed/oversized JSON, error hygiene)
@@ -257,7 +251,7 @@ stones/
 │   │   │   ├── modals/          # TaskDetailPanel, TaskModal, CommandPalette, RecurringTasks (+ subcomponents), Archive, RecycleBin, Recovery, Settings
 │   │   │   ├── sync/            # Live SyncStatusIndicator
 │   │   │   ├── ui/              # Checkbox, ContextMenu, HeaderButton, IconButton, Metric, Badge
-│   │   │   └── views/           # WorkspaceView, TaskListView, CalendarView (+ calendar/ subcomponents), InsightsView
+│   │   │   └── views/           # WorkspaceView, TaskListView, CalendarView, InsightsView
 │   │   ├── contexts/            # AuthContext with serialized session reconciliation & cross-account wipe
 │   │   ├── db/                  # Dexie.js IndexedDB v6 schema (stones_workspace_db)
 │   │   ├── hooks/               # useSync, useFilteredTasks, useIsBlocked

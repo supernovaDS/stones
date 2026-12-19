@@ -1,8 +1,7 @@
-import { SkipForward, Trash2, XCircle } from "lucide-react";
+import { Trash2, XCircle } from "lucide-react";
 import { clsx } from "clsx";
 import { memo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { parseVirtualTaskId } from "../../store/storeHelpers";
 import { useAppStore } from "../../store/useAppStore";
 import { formatShortDate } from "../../utils/date";
 import { priorityClasses } from "../../utils/constants";
@@ -76,17 +75,10 @@ export function TaskListView() {
 }
 
 const TaskListCard = memo(function TaskListCard({ task }) {
-  const {
-    deleteBlock,
-    setSelectedTask,
-    skipRepeatedTaskInstance,
-    toggleTask,
-    toggleFailTask
-  } = useAppStore(
+  const { deleteBlock, setSelectedTask, toggleTask, toggleFailTask } = useAppStore(
     useShallow((state) => ({
       deleteBlock: state.deleteBlock,
       setSelectedTask: state.setSelectedTask,
-      skipRepeatedTaskInstance: state.skipRepeatedTaskInstance,
       toggleTask: state.toggleTask,
       toggleFailTask: state.toggleFailTask
     }))
@@ -109,30 +101,11 @@ const TaskListCard = memo(function TaskListCard({ task }) {
           {task.metadata.completed && task.metadata.completedAt && (
             ` - Completed: ${new Date(task.metadata.completedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`
           )}
-          {task.isVirtual
-            ? task.metadata.isRescheduled
-              ? " (Repeating • Rescheduled)"
-              : " (Repeating)"
-            : ""}
+          {task.isVirtual ? " (Repeating)" : ""}
         </span>
       </button>
       <span className={clsx("rounded-md border px-2 py-1 text-xs font-semibold", priorityClasses[task.metadata.priority ?? "medium"])}>{task.metadata.priority ?? "medium"}</span>
       <div className="flex gap-1 max-sm:col-start-3">
-        {task.isVirtual && !task.metadata.completed && !task.metadata.failed && (
-          <button
-            className="icon-button bg-white text-stone-600 dark:bg-[#12151a] dark:text-[#7a7670]"
-            onClick={() => {
-              const { templateId, dateStr } = parseVirtualTaskId(task.id);
-              if (templateId && dateStr) {
-                void skipRepeatedTaskInstance(templateId, dateStr);
-              }
-            }}
-            title="Skip occurrence"
-            type="button"
-          >
-            <SkipForward size={15} />
-          </button>
-        )}
         {(!task.metadata.completed || task.metadata.failed) && (
           <button 
             className={clsx(

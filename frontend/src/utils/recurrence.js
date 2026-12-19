@@ -1,25 +1,6 @@
 import { isOverdue, toDateInput, toLocalDateString, todayIso } from "./date";
 import { parseTimestampMs } from "./helpers";
 
-const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const LONG_WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday"
-];
-
-export function normalizeDaysOfWeek(days) {
-  if (!Array.isArray(days)) return null;
-  const valid = [
-    ...new Set(days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))
-  ].sort((a, b) => a - b);
-  return valid.length > 0 ? valid : null;
-}
-
 function parseLocalDate(dateStr) {
   if (!dateStr || typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
     return null;
@@ -52,33 +33,6 @@ function diffCalendarDays(targetDate, startDate) {
     startDate.getDate()
   );
   return Math.round((targetUtc - startUtc) / 86_400_000);
-}
-
-function diffCalendarWeeks(targetDate, startDate) {
-  const targetSun = Date.UTC(
-    targetDate.getFullYear(),
-    targetDate.getMonth(),
-    targetDate.getDate() - targetDate.getDay()
-  );
-  const startSun = Date.UTC(
-    startDate.getFullYear(),
-    startDate.getMonth(),
-    startDate.getDate() - startDate.getDay()
-  );
-  return Math.round((targetSun - startSun) / (7 * 86_400_000));
-}
-
-function parseVirtualId(taskId) {
-  if (!taskId || typeof taskId !== "string" || !taskId.startsWith("virtual_")) {
-    return { isVirtual: false };
-  }
-  const cleaned = taskId.slice("virtual_".length);
-  const lastUnderscore = cleaned.lastIndexOf("_");
-  if (lastUnderscore === -1) return { isVirtual: false };
-  const templateId = cleaned.slice(0, lastUnderscore);
-  const dateStr = cleaned.slice(lastUnderscore + 1);
-  if (!templateId || !dateStr) return { isVirtual: false };
-  return { isVirtual: true, templateId, dateStr };
 }
 
 function repeatKey(templateId, dateStr) {
@@ -218,31 +172,6 @@ export function indexRecurringBlocks(blocks) {
     }
   }
 
-  const rescheduledByTargetDate = new Map();
-  for (const inst of instanceByKey.values()) {
-    let templateId = inst.content?.templateId;
-    let originalDateStr = inst.content?.dateStr;
-    if ((!templateId || !originalDateStr) && typeof inst.id === "string") {
-      const match = inst.id.match(/^instance_(.+)_(\d{4}-\d{2}-\d{2})$/);
-      if (match) {
-        templateId = templateId || match[1];
-        originalDateStr = originalDateStr || match[2];
-      }
-    }
-    const rawTarget = inst.content?.rescheduledTo;
-    const targetDate = rawTarget ? toDateInput(rawTarget) : null;
-    if (templateId && originalDateStr && targetDate && targetDate !== originalDateStr) {
-      if (!rescheduledByTargetDate.has(targetDate)) {
-        rescheduledByTargetDate.set(targetDate, []);
-      }
-      rescheduledByTargetDate.get(targetDate).push({
-        templateId,
-        originalDateStr,
-        instance: inst
-      });
-    }
-  }
-
   return {
     templates,
     templateById,
@@ -250,8 +179,7 @@ export function indexRecurringBlocks(blocks) {
     completionByKey,
     failures: Array.from(failureByKey.values()),
     failureByKey,
-    instanceByKey,
-    rescheduledByTargetDate
+    instanceByKey
   };
 }
 
@@ -293,13 +221,6 @@ function isOccurringOnDate(template, dateStr) {
     }
   }
 
-  const skippedDates = Array.isArray(template.metadata?.skippedDates)
-    ? template.metadata.skippedDates
-    : null;
-  if (skippedDates && skippedDates.includes(dateStr)) {
-    return false;
-  }
-
   const rawStart = template.metadata?.startDate || template.metadata?.createdAt;
   const startStr = rawStart ? toDateInput(rawStart) : null;
   const startDate = startStr ? parseLocalDate(startStr) : null;
@@ -316,12 +237,7 @@ function isOccurringOnDate(template, dateStr) {
     return day >= 1 && day <= 5;
   }
 
-  const daysOfWeek = normalizeDaysOfWeek(template.metadata?.daysOfWeek);
-
   if (recurrence === "weekly") {
-    if (daysOfWeek) {
-      return daysOfWeek.includes(targetDate.getDay());
-    }
     return targetDate.getDay() === startDate.getDay();
   }
 
@@ -350,12 +266,8 @@ function isOccurringOnDate(template, dateStr) {
     }
 
     if (unit === "weeks") {
-      const dayMatches = daysOfWeek
-        ? daysOfWeek.includes(targetDate.getDay())
-        : targetDate.getDay() === startDate.getDay();
-      if (!dayMatches) return false;
-      const diffWeeks = diffCalendarWeeks(targetDate, startDate);
-      return diffWeeks >= 0 && diffWeeks % interval === 0;
+      const diffDays = diffCalendarDays(targetDate, startDate);
+      return diffDays >= 0 && diffDays % (interval * 7) === 0;
     }
 
     if (unit === "months") {
@@ -383,19 +295,18 @@ function isOccurringOnDate(template, dateStr) {
   return false;
 }
 
+function getInstanceSubtasks(template, dateStr, instanceByKey) {
+  const instance = instanceByKey.get(repeatKey(template?.id, dateStr));
+  return instance ? (instance.content?.subtasks || []) : (template?.content?.subtasks || []);
+}
+
 function buildVirtualTask(template, dateStr, overrides = {}) {
   const {
     isCompleted = false,
     completedAt = undefined,
     isFailed = false,
     failedAt = undefined,
-    subtasks = template?.content?.subtasks || [],
-    title,
-    notes,
-    priority,
-    deadline,
-    rescheduledFrom,
-    isRescheduled = false
+    subtasks = template?.content?.subtasks || []
   } = overrides;
 
   return {
@@ -404,60 +315,21 @@ function buildVirtualTask(template, dateStr, overrides = {}) {
     templateId: template?.id,
     type: "task",
     content: {
-      title: title || template?.content?.title || "Recurring Task",
-      notes: notes !== undefined ? notes : (template?.content?.notes || ""),
+      title: template?.content?.title || "Recurring Task",
+      notes: template?.content?.notes || "",
       subtasks
     },
     metadata: {
       deadline:
-        deadline ||
         dateStr + (template?.metadata?.deadlineTime ? `T${template.metadata.deadlineTime}` : ""),
       completed: isCompleted,
       completedAt,
       failed: isFailed,
       failedAt,
-      priority: priority || template?.metadata?.priority || "medium",
-      isRepeated: true,
-      isRescheduled: Boolean(isRescheduled),
-      ...(rescheduledFrom ? { rescheduledFrom } : {})
+      priority: template?.metadata?.priority || "medium",
+      isRepeated: true
     }
   };
-}
-
-function buildInstanceVirtualTask(template, originalDateStr, instanceByKey, overrides = {}) {
-  const instance = instanceByKey.get(repeatKey(template?.id, originalDateStr));
-  const subtasks = instance
-    ? (instance.content?.subtasks || [])
-    : (template?.content?.subtasks || []);
-  const notes =
-    typeof instance?.content?.notes === "string" ? instance.content.notes : overrides.notes;
-  const rescheduledTo = instance?.content?.rescheduledTo;
-  let deadline = overrides.deadline;
-  let isRescheduled = Boolean(overrides.isRescheduled);
-  let rescheduledFrom = overrides.rescheduledFrom;
-
-  if (rescheduledTo) {
-    const targetDate = toDateInput(rescheduledTo);
-    if (targetDate && targetDate !== originalDateStr) {
-      isRescheduled = true;
-      rescheduledFrom = originalDateStr;
-      deadline =
-        rescheduledTo.length === 10 && template?.metadata?.deadlineTime
-          ? `${rescheduledTo}T${template.metadata.deadlineTime}`
-          : rescheduledTo;
-    } else if (rescheduledTo.includes("T")) {
-      deadline = rescheduledTo;
-    }
-  }
-
-  return buildVirtualTask(template, originalDateStr, {
-    ...overrides,
-    subtasks,
-    notes,
-    deadline,
-    isRescheduled,
-    rescheduledFrom
-  });
 }
 
 function buildCompletedVirtualTasks({ templateById, completions, instanceByKey }) {
@@ -465,11 +337,10 @@ function buildCompletedVirtualTasks({ templateById, completions, instanceByKey }
     const templateId = c.content?.templateId;
     const template = templateById.get(templateId) || { id: templateId };
     const dateStr = c.metadata?.completedDate;
-    return buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+    return buildVirtualTask(template, dateStr, {
       isCompleted: true,
       completedAt: c.metadata?.completedAt,
-      title: c.content?.title,
-      priority: c.metadata?.priority
+      subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
     });
   });
 }
@@ -479,11 +350,10 @@ function buildFailedVirtualTasks({ templateById, failures, instanceByKey }) {
     const templateId = f.content?.templateId;
     const template = templateById.get(templateId) || { id: templateId };
     const dateStr = f.metadata?.failedDate;
-    return buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+    return buildVirtualTask(template, dateStr, {
       isFailed: true,
       failedAt: f.metadata?.failedAt,
-      title: f.content?.title,
-      priority: f.metadata?.priority
+      subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
     });
   });
 }
@@ -499,8 +369,7 @@ export function getVirtualTasksForDate(dateStr, blocks, preIndexed = null) {
     completionByKey,
     failures,
     failureByKey,
-    instanceByKey,
-    rescheduledByTargetDate
+    instanceByKey
   } = preIndexed || indexRecurringBlocks(blocks);
 
   const list = [];
@@ -508,55 +377,19 @@ export function getVirtualTasksForDate(dateStr, blocks, preIndexed = null) {
 
   for (const template of templates) {
     const key = repeatKey(template.id, dateStr);
-    const inst = instanceByKey.get(key);
-    const rescheduledTarget = inst?.content?.rescheduledTo
-      ? toDateInput(inst.content.rescheduledTo)
-      : null;
-    if (rescheduledTarget && rescheduledTarget !== dateStr) {
-      continue;
-    }
-
     const comp = completionByKey.get(key);
     const fail = failureByKey.get(key);
     if (isOccurringOnDate(template, dateStr) || !!comp || !!fail) {
-      const vTask = buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+      const vTask = buildVirtualTask(template, dateStr, {
         isCompleted: !!comp,
         completedAt: comp ? comp.metadata?.completedAt : undefined,
         isFailed: !!fail,
         failedAt: fail ? fail.metadata?.failedAt : undefined,
-        title: comp?.content?.title || fail?.content?.title,
-        priority: comp?.metadata?.priority || fail?.metadata?.priority
+        subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
       });
       seenVirtualIds.add(vTask.id);
       list.push(vTask);
     }
-  }
-
-  const movedHere = rescheduledByTargetDate?.get(dateStr) || [];
-  for (const { templateId, originalDateStr } of movedHere) {
-    const virtualId = `virtual_${templateId}_${originalDateStr}`;
-    if (seenVirtualIds.has(virtualId)) continue;
-    const template = templateById.get(templateId);
-    if (!template) continue;
-
-    const key = repeatKey(templateId, originalDateStr);
-    const comp = completionByKey.get(key);
-    const fail = failureByKey.get(key);
-    if (!comp && !fail && !isOccurringOnDate(template, originalDateStr)) {
-      continue;
-    }
-
-    seenVirtualIds.add(virtualId);
-    list.push(
-      buildInstanceVirtualTask(template, originalDateStr, instanceByKey, {
-        isCompleted: !!comp,
-        completedAt: comp ? comp.metadata?.completedAt : undefined,
-        isFailed: !!fail,
-        failedAt: fail ? fail.metadata?.failedAt : undefined,
-        title: comp?.content?.title || fail?.content?.title,
-        priority: comp?.metadata?.priority || fail?.metadata?.priority
-      })
-    );
   }
 
   for (const c of completions) {
@@ -566,20 +399,13 @@ export function getVirtualTasksForDate(dateStr, blocks, preIndexed = null) {
     const virtualId = `virtual_${templateId}_${dateStr}`;
     if (seenVirtualIds.has(virtualId)) continue;
 
-    const inst = instanceByKey.get(repeatKey(templateId, dateStr));
-    const rescheduledTarget = inst?.content?.rescheduledTo
-      ? toDateInput(inst.content.rescheduledTo)
-      : null;
-    if (rescheduledTarget && rescheduledTarget !== dateStr) continue;
-
     seenVirtualIds.add(virtualId);
     const template = templateById.get(templateId) || { id: templateId };
     list.push(
-      buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+      buildVirtualTask(template, dateStr, {
         isCompleted: true,
         completedAt: c.metadata?.completedAt,
-        title: c.content?.title,
-        priority: c.metadata?.priority
+        subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
       })
     );
   }
@@ -591,40 +417,18 @@ export function getVirtualTasksForDate(dateStr, blocks, preIndexed = null) {
     const virtualId = `virtual_${templateId}_${dateStr}`;
     if (seenVirtualIds.has(virtualId)) continue;
 
-    const inst = instanceByKey.get(repeatKey(templateId, dateStr));
-    const rescheduledTarget = inst?.content?.rescheduledTo
-      ? toDateInput(inst.content.rescheduledTo)
-      : null;
-    if (rescheduledTarget && rescheduledTarget !== dateStr) continue;
-
     seenVirtualIds.add(virtualId);
     const template = templateById.get(templateId) || { id: templateId };
     list.push(
-      buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+      buildVirtualTask(template, dateStr, {
         isFailed: true,
         failedAt: f.metadata?.failedAt,
-        title: f.content?.title,
-        priority: f.metadata?.priority
+        subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
       })
     );
   }
 
   return list;
-}
-
-export function getVirtualTaskById(virtualTaskId, blocks, preIndexed = null) {
-  const parsed = parseVirtualId(virtualTaskId);
-  if (!parsed.isVirtual) return null;
-  const indexed = preIndexed || indexRecurringBlocks(blocks);
-  const inst = indexed.instanceByKey.get(repeatKey(parsed.templateId, parsed.dateStr));
-  const targetDate = inst?.content?.rescheduledTo
-    ? toDateInput(inst.content.rescheduledTo)
-    : parsed.dateStr;
-  const dateToCheck = targetDate || parsed.dateStr;
-  return (
-    getVirtualTasksForDate(dateToCheck, blocks, indexed).find((t) => t.id === virtualTaskId) ||
-    null
-  );
 }
 
 function collectUpcomingVirtualTasks(blocks, indexed) {
@@ -653,18 +457,11 @@ function collectHistoryVirtualTasks(indexed, limitDays = 90, { includeSettled = 
     completionByKey,
     failures,
     failureByKey,
-    instanceByKey,
-    rescheduledByTargetDate
+    instanceByKey
   } = indexed;
 
   const todayStr = todayIso();
   const scanEnd = parseLocalDate(todayStr);
-  const cutoffStr = (() => {
-    if (typeof limitDays !== "number" || limitDays <= 0) return null;
-    const cutoff = parseLocalDate(todayStr);
-    cutoff.setDate(cutoff.getDate() - limitDays);
-    return toLocalDateString(cutoff);
-  })();
 
   for (const template of templates) {
     const rawStart = template.metadata?.startDate || template.metadata?.createdAt;
@@ -684,14 +481,6 @@ function collectHistoryVirtualTasks(indexed, limitDays = 90, { includeSettled = 
     for (let d = new Date(scanStart); d <= effectiveScanEnd; d.setDate(d.getDate() + 1)) {
       const dateStr = toLocalDateString(d);
       const key = repeatKey(template.id, dateStr);
-      const inst = instanceByKey.get(key);
-      const rescheduledTarget = inst?.content?.rescheduledTo
-        ? toDateInput(inst.content.rescheduledTo)
-        : null;
-      if (rescheduledTarget && rescheduledTarget !== dateStr) {
-        continue;
-      }
-
       const comp = completionByKey.get(key);
       const fail = failureByKey.get(key);
 
@@ -703,47 +492,14 @@ function collectHistoryVirtualTasks(indexed, limitDays = 90, { includeSettled = 
       if (isOccurringOnDate(template, dateStr) || !!comp || !!fail) {
         seenKeys.add(key);
         list.push(
-          buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+          buildVirtualTask(template, dateStr, {
             isCompleted: !!comp,
             completedAt: comp ? comp.metadata?.completedAt : undefined,
             isFailed: !!fail,
             failedAt: fail ? fail.metadata?.failedAt : undefined,
-            title: comp?.content?.title || fail?.content?.title,
-            priority: comp?.metadata?.priority || fail?.metadata?.priority
+            subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
           })
         );
-      }
-    }
-  }
-
-  if (rescheduledByTargetDate) {
-    for (const [targetDate, entries] of rescheduledByTargetDate.entries()) {
-      if (targetDate > todayStr) continue;
-      if (cutoffStr && targetDate < cutoffStr) continue;
-      for (const { templateId, originalDateStr } of entries) {
-        const key = repeatKey(templateId, originalDateStr);
-        if (seenKeys.has(key)) continue;
-        const template = templateById.get(templateId);
-        if (!template) continue;
-        const comp = completionByKey.get(key);
-        const fail = failureByKey.get(key);
-        if (!includeSettled && (comp || fail)) {
-          seenKeys.add(key);
-          continue;
-        }
-        if (isOccurringOnDate(template, originalDateStr) || !!comp || !!fail) {
-          seenKeys.add(key);
-          list.push(
-            buildInstanceVirtualTask(template, originalDateStr, instanceByKey, {
-              isCompleted: !!comp,
-              completedAt: comp ? comp.metadata?.completedAt : undefined,
-              isFailed: !!fail,
-              failedAt: fail ? fail.metadata?.failedAt : undefined,
-              title: comp?.content?.title || fail?.content?.title,
-              priority: comp?.metadata?.priority || fail?.metadata?.priority
-            })
-          );
-        }
       }
     }
   }
@@ -762,11 +518,10 @@ function collectHistoryVirtualTasks(indexed, limitDays = 90, { includeSettled = 
 
     const template = templateById.get(templateId) || { id: templateId };
     list.push(
-      buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+      buildVirtualTask(template, dateStr, {
         isCompleted: true,
         completedAt: c.metadata?.completedAt,
-        title: c.content?.title,
-        priority: c.metadata?.priority
+        subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
       })
     );
   }
@@ -781,11 +536,10 @@ function collectHistoryVirtualTasks(indexed, limitDays = 90, { includeSettled = 
 
     const template = templateById.get(templateId) || { id: templateId };
     list.push(
-      buildInstanceVirtualTask(template, dateStr, instanceByKey, {
+      buildVirtualTask(template, dateStr, {
         isFailed: true,
         failedAt: f.metadata?.failedAt,
-        title: f.content?.title,
-        priority: f.metadata?.priority
+        subtasks: getInstanceSubtasks(template, dateStr, instanceByKey)
       })
     );
   }
@@ -863,135 +617,11 @@ function formatOrdinal(n) {
   return `${num}th`;
 }
 
-export function getNextOccurrences(metadata, count = 3, fromDateStr = todayIso()) {
-  const cleanFrom = toDateInput(fromDateStr) || todayIso();
-  const rawStart = metadata?.startDate ? toDateInput(metadata.startDate) : null;
-  const startStr = rawStart && rawStart > cleanFrom ? rawStart : cleanFrom;
-  const startDate = parseLocalDate(startStr);
-  if (!startDate) return [];
-
-  const endStr = metadata?.endDate ? toDateInput(metadata.endDate) : null;
-  const syntheticTemplate = { id: "_preview", metadata: metadata || {} };
-  const results = [];
-
-  for (let i = 0; i < 400 && results.length < count; i++) {
-    const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
-    const dateStr = toLocalDateString(d);
-    if (endStr && dateStr > endStr) break;
-    if (isOccurringOnDate(syntheticTemplate, dateStr)) {
-      results.push(dateStr);
-    }
-  }
-
-  return results;
-}
-
-export function getTemplateStats(template, blocks, preIndexed = null) {
-  const indexed = preIndexed || indexRecurringBlocks(blocks);
-  const { completions, failures, completionByKey, failureByKey } = indexed;
-
-  const tplCompletions = completions.filter((c) => c.content?.templateId === template.id);
-  const tplFailures = failures.filter((f) => f.content?.templateId === template.id);
-  const completedCount = tplCompletions.length;
-  const failedCount = tplFailures.length;
-
-  const todayStr = todayIso();
-  const todayDate = parseLocalDate(todayStr);
-  const rawStart = template.metadata?.startDate || template.metadata?.createdAt;
-  const startStr = rawStart ? toDateInput(rawStart) : todayStr;
-  const startDate = parseLocalDate(startStr) || todayDate;
-
-  const effectiveEndStr = resolveRecurringEndDate(template.metadata, todayStr);
-  const effectiveEndDate = parseLocalDate(effectiveEndStr) || todayDate;
-
-  // Current streak: walk backward up to 365 days across scheduled occurrences
-  let currentStreak = 0;
-  const streakStart = new Date(todayDate);
-  streakStart.setDate(streakStart.getDate() - 365);
-  const streakFloor = startDate > streakStart ? startDate : streakStart;
-  const streakCeil = effectiveEndDate < todayDate ? effectiveEndDate : todayDate;
-
-  for (let d = new Date(streakCeil); d >= streakFloor; d.setDate(d.getDate() - 1)) {
-    const dateStr = toLocalDateString(d);
-    const key = repeatKey(template.id, dateStr);
-    const comp = completionByKey.get(key);
-    const fail = failureByKey.get(key);
-
-    if (fail) break;
-    if (comp) {
-      currentStreak += 1;
-      continue;
-    }
-
-    if (isOccurringOnDate(template, dateStr)) {
-      if (dateStr === todayStr) {
-        // Today isn't over yet; don't break streak on an unsettled today occurrence
-        continue;
-      }
-      break;
-    }
-  }
-
-  // Total due within 90-day lookback + any settled completions/failures outside that window
-  const windowStart = new Date(todayDate);
-  windowStart.setDate(windowStart.getDate() - 90);
-  const dueFloor = startDate > windowStart ? startDate : windowStart;
-  const windowStartStr = toLocalDateString(dueFloor);
-  const windowEndStr = toLocalDateString(streakCeil);
-
-  let totalDue = 0;
-  for (let d = new Date(dueFloor); d <= streakCeil; d.setDate(d.getDate() + 1)) {
-    const dateStr = toLocalDateString(d);
-    const key = repeatKey(template.id, dateStr);
-    if (isOccurringOnDate(template, dateStr) || completionByKey.has(key) || failureByKey.has(key)) {
-      totalDue += 1;
-    }
-  }
-
-  for (const c of tplCompletions) {
-    const dateStr = c.metadata?.completedDate;
-    if (dateStr && (dateStr < windowStartStr || dateStr > windowEndStr)) {
-      totalDue += 1;
-    }
-  }
-  for (const f of tplFailures) {
-    const dateStr = f.metadata?.failedDate;
-    if (dateStr && (dateStr < windowStartStr || dateStr > windowEndStr)) {
-      totalDue += 1;
-    }
-  }
-
-  const completionRate =
-    totalDue > 0 ? Math.min(100, Math.round((completedCount / totalDue) * 100)) : 0;
-  const status = template.metadata?.status || "active";
-  const nextOccurrence =
-    status === "active" && !template.metadata?.isArchived
-      ? (getNextOccurrences(template.metadata, 1, todayStr)[0] || null)
-      : null;
-
-  return {
-    completedCount,
-    failedCount,
-    totalDue,
-    completionRate,
-    currentStreak,
-    nextOccurrence
-  };
-}
-
 export function getRecurrenceLabel(metadata) {
   const rec = metadata?.recurrence || "none";
   if (rec === "daily") return "Daily";
   if (rec === "weekdays") return "Weekdays (Mon-Fri)";
-  const daysOfWeek = normalizeDaysOfWeek(metadata?.daysOfWeek);
-
   if (rec === "weekly") {
-    if (daysOfWeek) {
-      if (daysOfWeek.length === 1) {
-        return `Weekly on ${LONG_WEEKDAYS[daysOfWeek[0]]}`;
-      }
-      return `Weekly on ${daysOfWeek.map((d) => SHORT_WEEKDAYS[d]).join(", ")}`;
-    }
     const start = metadata?.startDate ? parseLocalDate(toDateInput(metadata.startDate)) : null;
     const weekday =
       start && !Number.isNaN(start.getTime())
@@ -1009,11 +639,7 @@ export function getRecurrenceLabel(metadata) {
     const rawUnit = metadata?.customUnit || "days";
     const singular = rawUnit.endsWith("s") ? rawUnit.slice(0, -1) : rawUnit;
     const plural = rawUnit.endsWith("s") ? rawUnit : `${rawUnit}s`;
-    const base = `Every ${interval} ${interval === 1 ? singular : plural}`;
-    if (rawUnit === "weeks" && daysOfWeek) {
-      return `${base} (${daysOfWeek.map((d) => SHORT_WEEKDAYS[d]).join(", ")})`;
-    }
-    return base;
+    return `Every ${interval} ${interval === 1 ? singular : plural}`;
   }
   return "No repeat";
 }

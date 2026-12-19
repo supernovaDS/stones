@@ -1,15 +1,12 @@
 import {
   Calendar,
   Clock,
-  Copy,
-  Flame,
   ListChecks,
   Pause,
   Pencil,
   Play,
   Plus,
   Repeat,
-  RotateCcw,
   StopCircle,
   Trash2
 } from "lucide-react";
@@ -19,16 +16,12 @@ import { getEffectivePauseDate, getRecurrenceLabel } from "../../../utils/recurr
 export function RecurringTaskList({
   activeTab,
   onTabChange,
-  tabCounts = {},
   templates,
-  statsByTemplateId = {},
   onCreate,
   onEdit,
-  onDuplicate,
   onPause,
   onResume,
   onEnd,
-  onRestart,
   onDelete
 }) {
   return (
@@ -43,7 +36,7 @@ export function RecurringTaskList({
             onClick={() => onTabChange(tab)}
             type="button"
           >
-            {tab} ({tabCounts[tab] ?? 0})
+            {tab}
           </button>
         ))}
       </div>
@@ -63,11 +56,6 @@ export function RecurringTaskList({
           templates.map((template) => {
             const pauseDate =
               activeTab === "paused" ? getEffectivePauseDate(template.metadata) : null;
-            const stats = statsByTemplateId[template.id] || {};
-            const hasStatHistory =
-              (stats.totalDue ?? 0) > 0 ||
-              (stats.completedCount ?? 0) > 0 ||
-              (stats.failedCount ?? 0) > 0;
 
             return (
               <div
@@ -111,20 +99,6 @@ export function RecurringTaskList({
                         {template.content.subtasks.length} subtasks
                       </span>
                     )}
-                    {(stats.currentStreak ?? 0) > 0 && (
-                      <span className="flex items-center gap-1 text-amber-600 dark:text-[#ffdc4a] font-black">
-                        <Flame size={12} />
-                        {stats.currentStreak}d streak
-                      </span>
-                    )}
-                    {hasStatHistory && (
-                      <span>
-                        {stats.completedCount ?? 0} done · {stats.completionRate ?? 0}%
-                      </span>
-                    )}
-                    {activeTab === "active" && stats.nextOccurrence && (
-                      <span>Next {formatShortDate(stats.nextOccurrence)}</span>
-                    )}
                   </div>
                 </div>
 
@@ -140,24 +114,14 @@ export function RecurringTaskList({
                     </button>
                   )}
                   {activeTab === "active" && (
-                    <>
-                      <button
-                        className="icon-button"
-                        onClick={() => onDuplicate?.(template.id)}
-                        title="Duplicate schedule"
-                        type="button"
-                      >
-                        <Copy size={14} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        onClick={() => onPause(template.id)}
-                        title="Pause task"
-                        type="button"
-                      >
-                        <Pause size={14} />
-                      </button>
-                    </>
+                    <button
+                      className="icon-button"
+                      onClick={() => onPause(template.id)}
+                      title="Pause task"
+                      type="button"
+                    >
+                      <Pause size={14} />
+                    </button>
                   )}
                   {activeTab === "paused" && (
                     <button
@@ -181,19 +145,9 @@ export function RecurringTaskList({
                   )}
                   {activeTab === "ended" && (
                     <button
-                      className="icon-button"
-                      onClick={() => onRestart?.(template.id)}
-                      title="Restart schedule"
-                      type="button"
-                    >
-                      <RotateCcw size={14} />
-                    </button>
-                  )}
-                  {(activeTab === "paused" || activeTab === "ended") && (
-                    <button
                       className="icon-button danger"
                       onClick={() => onDelete(template.id)}
-                      title={activeTab === "ended" ? "Delete permanently" : "Delete schedule"}
+                      title="Delete permanently"
                       type="button"
                     >
                       <Trash2 size={14} />
