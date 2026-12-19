@@ -1,6 +1,8 @@
-import { Trash2, XCircle } from "lucide-react";
+import { SkipForward, Trash2, XCircle } from "lucide-react";
 import { clsx } from "clsx";
-import { useState } from "react";
+import { memo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { parseVirtualTaskId } from "../../store/storeHelpers";
 import { useAppStore } from "../../store/useAppStore";
 import { formatShortDate } from "../../utils/date";
 import { priorityClasses } from "../../utils/constants";
@@ -8,7 +10,7 @@ import { Checkbox } from "../ui";
 import { useFilteredTasks } from "../../hooks/useFilteredTasks";
 
 export function TaskListView() {
-  const { blocks, setRecurringTasksOpen, setEditingRepeatedTaskId } = useAppStore();
+  const blocks = useAppStore((state) => state.blocks);
   const [filter, setFilter] = useState(() => localStorage.getItem("stones-task-filter") || "open");
   const [sortBy, setSortBy] = useState(() => localStorage.getItem("stones-task-sortby") || "date_scheduled");
   const [sortOrder, setSortOrder] = useState(() => localStorage.getItem("stones-task-sortorder") || "asc");
@@ -73,40 +75,64 @@ export function TaskListView() {
   );
 }
 
-function TaskListCard({ task }) {
-  const { deleteBlock, setSelectedTask, toggleTask, toggleFailTask } = useAppStore();
-  
-  const handleTitleClick = () => {
-    setSelectedTask(task.id);
-  };
+const TaskListCard = memo(function TaskListCard({ task }) {
+  const {
+    deleteBlock,
+    setSelectedTask,
+    skipRepeatedTaskInstance,
+    toggleTask,
+    toggleFailTask
+  } = useAppStore(
+    useShallow((state) => ({
+      deleteBlock: state.deleteBlock,
+      setSelectedTask: state.setSelectedTask,
+      skipRepeatedTaskInstance: state.skipRepeatedTaskInstance,
+      toggleTask: state.toggleTask,
+      toggleFailTask: state.toggleFailTask
+    }))
+  );
 
   return (
-    <article className="bento-card grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 p-3 max-sm:grid-cols-[auto_1fr_auto]">
+    <article className="task-list-card bento-card grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 p-3 max-sm:grid-cols-[auto_1fr_auto]">
       <Checkbox checked={task.metadata.completed} onChange={() => void toggleTask(task.id)} />
-      {task.isVirtual ? (
-        <div className="min-w-0 text-left select-none">
-          <span className={clsx("block truncate font-semibold", task.metadata.completed && "text-stone-400 line-through dark:text-[#5a5650]", task.metadata.failed && "text-red-500 line-through dark:text-red-400")}>{task.content.title || "Untitled task"}</span>
-          <span className="text-xs text-stone-500 dark:text-[#5a5650]">
-            {task.metadata.priority ?? "medium"} priority - {formatShortDate(task.metadata.deadline)}
-            {task.metadata.completed && task.metadata.completedAt && (
-              ` - Completed: ${new Date(task.metadata.completedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`
-            )}
-            {" (Repeating)"}
-          </span>
-        </div>
-      ) : (
-        <button className="min-w-0 text-left" onClick={handleTitleClick} data-prevent-outside-close="true" type="button">
-          <span className={clsx("block truncate font-semibold", task.metadata.completed && "text-stone-400 line-through dark:text-[#5a5650]", task.metadata.failed && "text-red-500 line-through dark:text-red-400")}>{task.content.title || "Untitled task"}</span>
-          <span className="text-xs text-stone-500 dark:text-[#5a5650]">
-            {task.metadata.priority ?? "medium"} priority - {formatShortDate(task.metadata.deadline)}
-            {task.metadata.completed && task.metadata.completedAt && (
-              ` - Completed: ${new Date(task.metadata.completedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`
-            )}
-          </span>
-        </button>
-      )}
+      <button
+        className="min-w-0 text-left"
+        onClick={() => setSelectedTask(task.id)}
+        data-prevent-outside-close="true"
+        type="button"
+      >
+        <span className={clsx("block truncate font-semibold", task.metadata.completed && "text-stone-400 line-through dark:text-[#5a5650]", task.metadata.failed && "text-red-500 line-through dark:text-red-400")}>
+          {task.content.title || "Untitled task"}
+        </span>
+        <span className="text-xs text-stone-500 dark:text-[#5a5650]">
+          {task.metadata.priority ?? "medium"} priority - {formatShortDate(task.metadata.deadline)}
+          {task.metadata.completed && task.metadata.completedAt && (
+            ` - Completed: ${new Date(task.metadata.completedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`
+          )}
+          {task.isVirtual
+            ? task.metadata.isRescheduled
+              ? " (Repeating • Rescheduled)"
+              : " (Repeating)"
+            : ""}
+        </span>
+      </button>
       <span className={clsx("rounded-md border px-2 py-1 text-xs font-semibold", priorityClasses[task.metadata.priority ?? "medium"])}>{task.metadata.priority ?? "medium"}</span>
       <div className="flex gap-1 max-sm:col-start-3">
+        {task.isVirtual && !task.metadata.completed && !task.metadata.failed && (
+          <button
+            className="icon-button bg-white text-stone-600 dark:bg-[#12151a] dark:text-[#7a7670]"
+            onClick={() => {
+              const { templateId, dateStr } = parseVirtualTaskId(task.id);
+              if (templateId && dateStr) {
+                void skipRepeatedTaskInstance(templateId, dateStr);
+              }
+            }}
+            title="Skip occurrence"
+            type="button"
+          >
+            <SkipForward size={15} />
+          </button>
+        )}
         {(!task.metadata.completed || task.metadata.failed) && (
           <button 
             className={clsx(
@@ -128,5 +154,4 @@ function TaskListCard({ task }) {
       </div>
     </article>
   );
-}
-
+});

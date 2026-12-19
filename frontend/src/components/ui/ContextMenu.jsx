@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
+import { sanitizeRichHtml } from "../../utils/helpers";
 import {
   ArrowDown,
   ArrowUp,
@@ -10,41 +12,123 @@ import {
   Copy,
   Clipboard,
   FileText,
-  CheckSquare,
   Plus,
   Check,
   XCircle,
   PanelRight
 } from "lucide-react";
 
+const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "password"]);
+
+function isTextCapableControl(elem) {
+  if (!elem) return false;
+  if (elem.tagName === "TEXTAREA") return true;
+  if (elem.tagName === "INPUT") {
+    const type = (elem.type || "text").toLowerCase();
+    return TEXT_INPUT_TYPES.has(type);
+  }
+  return false;
+}
+
+function getBlockElement(blockId) {
+  if (!blockId || typeof document === "undefined") return null;
+  const escaped =
+    typeof CSS !== "undefined" && typeof CSS.escape === "function"
+      ? CSS.escape(blockId)
+      : String(blockId).replace(/"/g, '\\"');
+  return document.querySelector(`[data-block-id="${escaped}"]`);
+}
+
+function isSelectionInsideElement(selection, element) {
+  if (!selection || !element || selection.rangeCount === 0) return false;
+  const anchor =
+    selection.anchorNode?.nodeType === 3 ? selection.anchorNode.parentElement : selection.anchorNode;
+  const focus =
+    selection.focusNode?.nodeType === 3 ? selection.focusNode.parentElement : selection.focusNode;
+  return Boolean(anchor && focus && element.contains(anchor) && element.contains(focus));
+}
+
+function insertContentIntoRange(selection, range, nodeOrFrag) {
+  range.deleteContents();
+  const lastInserted = nodeOrFrag.nodeType === 11 ? nodeOrFrag.lastChild : nodeOrFrag;
+  range.insertNode(nodeOrFrag);
+  if (lastInserted) {
+    const nextRange = document.createRange();
+    nextRange.setStartAfter(lastInserted);
+    nextRange.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(nextRange);
+  }
+}
+
+async function readClipboardPayload(asPlainText) {
+  if (!asPlainText && typeof navigator.clipboard?.read === "function") {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        if (item.types?.includes("text/html")) {
+          const blob = await item.getType("text/html");
+          const rawHtml = await blob.text();
+          const cleanHtml = sanitizeRichHtml(rawHtml);
+          if (cleanHtml) {
+            return { kind: "html", value: cleanHtml };
+          }
+        }
+      }
+    } catch {
+      // Fall back to plain-text clipboard API
+    }
+  }
+
+  const text = await navigator.clipboard.readText();
+  return { kind: "text", value: text };
+}
+
 export function ContextMenu() {
+  const contextMenu = useAppStore((state) => state.contextMenu);
+  const block = useAppStore((state) =>
+    state.contextMenu.blockId
+      ? state.blocks.find((b) => b.id === state.contextMenu.blockId)
+      : undefined
+  );
   const {
-    contextMenu,
     hideContextMenu,
-    blocks,
     moveBlock,
     duplicateBlock,
     cutBlock,
     toggleArchiveBlock,
     deleteBlock,
     setNotification,
+    setError,
     toggleTask,
     toggleFailTask,
     setSelectedTask
-  } = useAppStore();
+  } = useAppStore(
+    useShallow((state) => ({
+      hideContextMenu: state.hideContextMenu,
+      moveBlock: state.moveBlock,
+      duplicateBlock: state.duplicateBlock,
+      cutBlock: state.cutBlock,
+      toggleArchiveBlock: state.toggleArchiveBlock,
+      deleteBlock: state.deleteBlock,
+      setNotification: state.setNotification,
+      setError: state.setError,
+      toggleTask: state.toggleTask,
+      toggleFailTask: state.toggleFailTask,
+      setSelectedTask: state.setSelectedTask
+    }))
+  );
 
   const menuRef = useRef(null);
-  const { visible, x, y, blockId } = contextMenu;
-  const block = blocks.find((b) => b.id === blockId);
+  const { visible, x, y } = contextMenu;
   const [adjustedPos, setAdjustedPos] = useState({ x, y });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!visible) return;
-    setAdjustedPos({ x, y });
-  }, [x, y, visible]);
-
-  useEffect(() => {
-    if (!visible || !menuRef.current) return;
+    if (!menuRef.current) {
+      setAdjustedPos({ x, y });
+      return;
+    }
     const menu = menuRef.current;
     const rect = menu.getBoundingClientRect();
     const viewportWidth = window.innerWidth;
@@ -103,30 +187,47 @@ export function ContextMenu() {
     hideContextMenu();
 
     const selection = window.getSelection();
-    const selectedText = selection ? selection.toString() : "";
+    const blockEl = getBlockElement(block.id);
+    const isScopedSelection = isSelectionInsideElement(selection, blockEl);
+    const selectedText = isScopedSelection && selection ? selection.toString() : "";
 
     if (selectedText.trim()) {
-      await navigator.clipboard.writeText(selectedText);
-      setNotification("Selected text copied");
+      try {
+        await navigator.clipboard.writeText(selectedText);
+        setNotification("Selected text copied");
+      } catch (err) {
+        console.error("Copy failed:", err);
+        setError("Failed to copy to clipboard");
+      }
       return;
     }
 
     let text = "";
     if (block.type === "note" || block.type === "title") {
-      text = (block.content?.text || block.content?.html || "").replace(/<[^>]*>/g, "");
+      text = block.content?.text || (block.content?.html || "").replace(/<[^>]*>/g, "");
     } else if (block.type === "code") {
       text = block.content?.code || "";
     } else if (block.type === "checklist") {
       text = (block.content?.items || []).map((i) => i.text).join("\n");
     } else if (block.type === "link") {
-      text = block.content?.url || block.content?.title || "";
+      const links = block.content?.links;
+      if (Array.isArray(links) && links.length > 0) {
+        text = links.map((l) => l.url || l.title).filter(Boolean).join("\n");
+      } else {
+        text = block.content?.url || block.content?.title || "";
+      }
     } else if (block.type === "task") {
       text = block.content?.title || "";
     }
 
     if (text) {
-      await navigator.clipboard.writeText(text);
-      setNotification("Block content copied");
+      try {
+        await navigator.clipboard.writeText(text);
+        setNotification("Block content copied");
+      } catch (err) {
+        console.error("Copy failed:", err);
+        setError("Failed to copy to clipboard");
+      }
     }
   };
 
@@ -135,25 +236,34 @@ export function ContextMenu() {
       e.stopPropagation();
       e.preventDefault();
     }
+    const activeElem = document.activeElement;
     hideContextMenu();
 
     try {
-      let clipText = await navigator.clipboard.readText();
-      if (!clipText) return;
+      if (isTextCapableControl(activeElem)) {
+        const clipText = await navigator.clipboard.readText();
+        if (!clipText) return;
 
-      if (asPlainText) {
-        clipText = clipText.replace(/<[^>]*>/g, "");
-      }
-
-      const activeElem = document.activeElement;
-
-      if (activeElem && (activeElem.tagName === "INPUT" || activeElem.tagName === "TEXTAREA")) {
-        const start = activeElem.selectionStart ?? 0;
-        const end = activeElem.selectionEnd ?? 0;
         const val = activeElem.value || "";
+        const start = activeElem.selectionStart ?? val.length;
+        const end = activeElem.selectionEnd ?? val.length;
         const nextVal = val.slice(0, start) + clipText + val.slice(end);
-        activeElem.value = nextVal;
-        activeElem.setSelectionRange(start + clipText.length, start + clipText.length);
+        const proto =
+          activeElem.tagName === "TEXTAREA"
+            ? window.HTMLTextAreaElement.prototype
+            : window.HTMLInputElement.prototype;
+        const nativeSetter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+        if (nativeSetter) {
+          nativeSetter.call(activeElem, nextVal);
+        } else {
+          activeElem.value = nextVal;
+        }
+        activeElem.focus();
+        try {
+          activeElem.setSelectionRange(start + clipText.length, start + clipText.length);
+        } catch {
+          // Ignore selection range errors on unsupported controls
+        }
         activeElem.dispatchEvent(new Event("input", { bubbles: true }));
         setNotification(asPlainText ? "Pasted plain text" : "Pasted text");
         return;
@@ -162,24 +272,31 @@ export function ContextMenu() {
       const selection = window.getSelection();
       if (selection && selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
-        range.deleteContents();
-        const textNode = document.createTextNode(clipText);
-        range.insertNode(textNode);
-        range.setStartAfter(textNode);
-        range.setEndAfter(textNode);
-        selection.removeAllRanges();
-        selection.addRange(range);
-
-        const container = range.startContainer.parentElement?.closest?.("[contenteditable]");
+        const container =
+          range.startContainer.nodeType === 1
+            ? range.startContainer.closest?.("[contenteditable]")
+            : range.startContainer.parentElement?.closest?.("[contenteditable]");
         if (container) {
-          container.dispatchEvent(new Event("input", { bubbles: true }));
+          const payload = await readClipboardPayload(asPlainText);
+          if (!payload.value) return;
+
+          if (payload.kind === "html") {
+            const template = document.createElement("template");
+            template.innerHTML = payload.value;
+            insertContentIntoRange(selection, range, template.content);
+            container.dispatchEvent(new Event("input", { bubbles: true }));
+            setNotification("Pasted formatted content");
+          } else {
+            const textNode = document.createTextNode(payload.value);
+            insertContentIntoRange(selection, range, textNode);
+            container.dispatchEvent(new Event("input", { bubbles: true }));
+            setNotification(asPlainText ? "Pasted plain text" : "Pasted text");
+          }
         }
-        setNotification(asPlainText ? "Pasted plain text" : "Pasted text");
-        return;
       }
     } catch (err) {
       console.error("Paste failed:", err);
-      setNotification("Failed to paste from clipboard");
+      setError("Failed to paste from clipboard");
     }
   };
 
@@ -190,9 +307,10 @@ export function ContextMenu() {
     <div
       ref={menuRef}
       className="block-context-menu"
+      onMouseDown={(e) => e.preventDefault()}
       style={{
         left: `${adjustedPos.x}px`,
-        top: `${adjustedPos.y}px`,
+        top: `${adjustedPos.y}px`
       }}
     >
       <div className="px-3 py-1.5 border-b-2 border-dashed border-stone-200 dark:border-[#1e232a] mb-1">
@@ -230,9 +348,7 @@ export function ContextMenu() {
       <button
         type="button"
         className="block-context-menu-item"
-        onClick={(e) => handleAction(() => {
-          cutBlock(block.id);
-        }, e)}
+        onClick={(e) => handleAction(() => cutBlock(block.id), e)}
       >
         <Scissors size={14} /> Cut Block
       </button>
@@ -267,7 +383,7 @@ export function ContextMenu() {
 
       {isEditableBlock && (
         <>
-          <div className="h-[2px] bg-dashed border-t-2 border-dashed border-stone-200 dark:border-[#1e232a] my-1" />
+          <div className="h-[2px] border-t-2 border-dashed border-stone-200 dark:border-[#1e232a] my-1" />
 
           <button
             type="button"
@@ -300,10 +416,11 @@ export function ContextMenu() {
         className="block-context-menu-item"
         onClick={(e) => handleAction(() => toggleArchiveBlock(block.id), e)}
       >
-        {block.metadata?.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />} {block.metadata?.archived ? "Unarchive" : "Archive"}
+        {block.metadata?.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}{" "}
+        {block.metadata?.archived ? "Unarchive" : "Archive"}
       </button>
 
-      <div className="h-[2px] bg-dashed border-t-2 border-dashed border-stone-200 dark:border-[#1e232a] my-1" />
+      <div className="h-[2px] border-t-2 border-dashed border-stone-200 dark:border-[#1e232a] my-1" />
 
       <button
         type="button"

@@ -6,21 +6,27 @@ import {
   Edit2,
   Archive
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { viewTitle } from "../../utils/helpers";
 import { HeaderButton } from "../ui";
 
-export function Topbar({ onCommandOpen, onMenuToggle, activePage, view, sidebarHidden }) {
-
+export function Topbar({ onCommandOpen, onMenuToggle, activePage, view }) {
   const {
     undoLastChange,
-    undoStack,
+    hasUndo,
     setRecurringTasksOpen,
     renamePage,
     archivePage
-  } = useAppStore();
-
-  const activeUndoStack = undoStack;
+  } = useAppStore(
+    useShallow((state) => ({
+      undoLastChange: state.undoLastChange,
+      hasUndo: state.undoStack.length > 0,
+      setRecurringTasksOpen: state.setRecurringTasksOpen,
+      renamePage: state.renamePage,
+      archivePage: state.archivePage
+    }))
+  );
 
   return (
     <header className="topbar">
@@ -84,7 +90,7 @@ export function Topbar({ onCommandOpen, onMenuToggle, activePage, view, sidebarH
         />
         <HeaderButton icon={Command} label="Menu" onClick={onCommandOpen} />
         <HeaderButton
-          disabled={!activeUndoStack.length}
+          disabled={!hasUndo}
           icon={RotateCcw}
           label="Undo"
           onClick={() => void undoLastChange()}
@@ -93,4 +99,3 @@ export function Topbar({ onCommandOpen, onMenuToggle, activePage, view, sidebarH
     </header>
   );
 }
-

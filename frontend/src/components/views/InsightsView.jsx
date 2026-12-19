@@ -1,16 +1,23 @@
 import { ChevronDown } from "lucide-react";
 import { clsx } from "clsx";
 import { useMemo, useState, useRef, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
-import { toLocalDateString, toLocalDateFromIso, isOverdue, todayIso } from "../../utils/date";
-import { calculateStreak } from "../../utils/helpers";
+import { toLocalDateString, toLocalDateFromIso, toDateInput, isOverdue, todayIso } from "../../utils/date";
+import { calculateStreak, getArchivedPageIds } from "../../utils/helpers";
 import { Metric } from "../ui";
 import { getHistoryVirtualTasks } from "../../utils/recurrence";
 
 export function InsightsView() {
   const {
-    blocks
-  } = useAppStore();
+    blocks,
+    pages
+  } = useAppStore(
+    useShallow((state) => ({
+      blocks: state.blocks,
+      pages: state.pages
+    }))
+  );
 
   const [selectedYear, setSelectedYear] = useState("Current");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -33,9 +40,15 @@ export function InsightsView() {
   const historyVirtualTasks = useMemo(() => getHistoryVirtualTasks(blocks), [blocks]);
 
   const tasks = useMemo(() => {
-    const realTasks = blocks.filter((block) => block.type === "task");
+    const archivedPageIds = getArchivedPageIds(pages);
+    const realTasks = blocks.filter(
+      (block) =>
+        block.type === "task" &&
+        !block.metadata?.archived &&
+        !archivedPageIds.has(block.pageId)
+    );
     return [...realTasks, ...historyVirtualTasks];
-  }, [blocks, historyVirtualTasks]);
+  }, [blocks, pages, historyVirtualTasks]);
 
   const todayStr = todayIso();
 
@@ -44,7 +57,7 @@ export function InsightsView() {
     return tasks.filter((task) => {
       const isFuture =
         task.metadata.deadline &&
-        task.metadata.deadline.slice(0, 10) > todayStr &&
+        toDateInput(task.metadata.deadline) > todayStr &&
         !task.metadata.completed &&
         !task.metadata.failed;
       return !isFuture;
@@ -75,6 +88,7 @@ export function InsightsView() {
     if (selectedYear === "Current") {
       const d = new Date();
       d.setDate(d.getDate() - 364);
+      d.setHours(0, 0, 0, 0);
       return { yearStart: d, yearEnd: new Date() };
     } else {
       const y = parseInt(selectedYear, 10);

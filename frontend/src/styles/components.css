@@ -619,13 +619,9 @@
     color: #60a5fa;
   }
 
-  .heatmap-grid {
-    grid-template-columns: repeat(14, minmax(0, 1fr));
-  }
-
   /* ── Toaster and Scroll Buttons ────────────────────────────── */
   .toast-success {
-    @apply border-4 border-black !bg-[#2ef2a6] !text-[#111111] !font-black !text-base shadow-[9px_9px_0_#111] rounded-[10px] dark:border-[#1e232a] dark:!bg-[#0a6b42] dark:!text-[#c8c3ba] dark:shadow-[6px_6px_0_#000] !p-4 !rounded-xl !border-4 !opacity-100;
+    @apply !border-4 border-black !bg-[#2ef2a6] !text-[#111111] !font-black !text-base shadow-[9px_9px_0_#111] dark:border-[#1e232a] dark:!bg-[#0a6b42] dark:!text-[#c8c3ba] dark:shadow-[6px_6px_0_#000] !p-4 !rounded-xl !opacity-100;
   }
 
   .toast-error {

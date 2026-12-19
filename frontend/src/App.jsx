@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "./store/useAppStore";
-import { notifyDueReminders } from "./utils/helpers";
+import { getArchivedPageIds, notifyDueReminders } from "./utils/helpers";
 import { useAuth } from "./contexts/AuthContext";
 import { useSync } from "./hooks/useSync";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -22,27 +23,65 @@ function App() {
     blocks,
     closeTaskModal,
     error,
+    setError,
     initialize,
     loading,
-    notification,
     pages,
     selectedTaskId,
+    setSelectedTask,
     setNotification,
     taskModalParams,
     settingsOpen,
+    setSettingsOpen,
     recurringTasksOpen,
     setRecurringTasksOpen,
     recycleBinOpen,
     setRecycleBinOpen,
     recoveryOpen,
+    setRecoveryOpen,
     archivedPagesOpen,
+    setArchivedPagesOpen,
     unarchiveModalPage,
+    setUnarchiveModalPage,
     sidebarHidden,
     setSidebarHidden,
     theme,
     undoLastChange,
     view
-  } = useAppStore();
+  } = useAppStore(
+    useShallow((state) => ({
+      activePageId: state.activePageId,
+      addTaskBlock: state.addTaskBlock,
+      blocks: state.blocks,
+      closeTaskModal: state.closeTaskModal,
+      error: state.error,
+      setError: state.setError,
+      initialize: state.initialize,
+      loading: state.loading,
+      pages: state.pages,
+      selectedTaskId: state.selectedTaskId,
+      setSelectedTask: state.setSelectedTask,
+      setNotification: state.setNotification,
+      taskModalParams: state.taskModalParams,
+      settingsOpen: state.settingsOpen,
+      setSettingsOpen: state.setSettingsOpen,
+      recurringTasksOpen: state.recurringTasksOpen,
+      setRecurringTasksOpen: state.setRecurringTasksOpen,
+      recycleBinOpen: state.recycleBinOpen,
+      setRecycleBinOpen: state.setRecycleBinOpen,
+      recoveryOpen: state.recoveryOpen,
+      setRecoveryOpen: state.setRecoveryOpen,
+      archivedPagesOpen: state.archivedPagesOpen,
+      setArchivedPagesOpen: state.setArchivedPagesOpen,
+      unarchiveModalPage: state.unarchiveModalPage,
+      setUnarchiveModalPage: state.setUnarchiveModalPage,
+      sidebarHidden: state.sidebarHidden,
+      setSidebarHidden: state.setSidebarHidden,
+      theme: state.theme,
+      undoLastChange: state.undoLastChange,
+      view: state.view
+    }))
+  );
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -50,71 +89,82 @@ function App() {
   // ── Scroll position persistence ──────────────────────────────
   const scrollPositionsRef = useRef({});
   const isRestoringRef = useRef(false);
+  const restoreRafRef = useRef(null);
+  const restoreTimerRef = useRef(null);
 
   const scrollKey = view === "workspace" ? `workspace-${activePageId}` : `view-${view}`;
 
+  const cancelRestoreScroll = useCallback(() => {
+    if (restoreRafRef.current !== null) {
+      cancelAnimationFrame(restoreRafRef.current);
+      restoreRafRef.current = null;
+    }
+    if (restoreTimerRef.current !== null) {
+      window.clearTimeout(restoreTimerRef.current);
+      restoreTimerRef.current = null;
+    }
+  }, []);
+
   // Helper: instantly jump to a scroll position, bypassing CSS scroll-behavior: smooth
-  const restoreScroll = (target) => {
-    if (target <= 0) return;
-    isRestoringRef.current = true;
-    window.scrollTo({ top: target, behavior: "instant" });
-    // Belt-and-suspenders: browsers may defer the first scrollTo when the
-    // viewport is still being laid out after restore, so we retry a couple
-    // of times on subsequent frames.
-    requestAnimationFrame(() => {
+  const restoreScroll = useCallback(
+    (target) => {
+      if (typeof target !== "number" || target < 0) return;
+      cancelRestoreScroll();
+      isRestoringRef.current = true;
       window.scrollTo({ top: target, behavior: "instant" });
-      setTimeout(() => {
+      restoreRafRef.current = requestAnimationFrame(() => {
+        restoreRafRef.current = null;
         window.scrollTo({ top: target, behavior: "instant" });
-        isRestoringRef.current = false;
-      }, 80);
-    });
-  };
+        restoreTimerRef.current = window.setTimeout(() => {
+          restoreTimerRef.current = null;
+          window.scrollTo({ top: target, behavior: "instant" });
+          isRestoringRef.current = false;
+        }, 80);
+      });
+    },
+    [cancelRestoreScroll]
+  );
 
   // Restore scroll position when the active page or view changes
   useEffect(() => {
-    const target = scrollPositionsRef.current[scrollKey] || 0;
-    isRestoringRef.current = true;
-    window.scrollTo({ top: target, behavior: "instant" });
-    const rafId = requestAnimationFrame(() => {
-      window.scrollTo({ top: target, behavior: "instant" });
+    const target = scrollPositionsRef.current[scrollKey] ?? 0;
+    restoreScroll(target);
+    return () => {
+      cancelRestoreScroll();
       isRestoringRef.current = false;
-    });
-    return () => cancelAnimationFrame(rafId);
-  }, [scrollKey]);
+    };
+  }, [scrollKey, restoreScroll, cancelRestoreScroll]);
 
   // Save on every scroll & restore on minimize/restore
   useEffect(() => {
-    // Only persist meaningful (> 0) positions so that a browser‐reset‐to‐0
-    // during minimize never overwrites a real saved value.
     const savePosition = () => {
-      if (!isRestoringRef.current && window.scrollY > 0) {
+      if (!isRestoringRef.current) {
         scrollPositionsRef.current[scrollKey] = window.scrollY;
       }
     };
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        // scrollY is still the real value here (blur fires before collapse).
-        if (window.scrollY > 0) {
+        if (!isRestoringRef.current) {
           scrollPositionsRef.current[scrollKey] = window.scrollY;
         }
       } else if (document.visibilityState === "visible") {
         const target = scrollPositionsRef.current[scrollKey];
-        if (target > 0) restoreScroll(target);
+        if (typeof target === "number") {
+          restoreScroll(target);
+        }
       }
     };
 
-    // blur fires *before* the browser collapses the viewport on minimize,
-    // so scrollY is still valid → capture it as a safety net.
     const onBlur = () => {
-      if (window.scrollY > 0) {
+      if (!isRestoringRef.current) {
         scrollPositionsRef.current[scrollKey] = window.scrollY;
       }
     };
 
     const onFocus = () => {
       const target = scrollPositionsRef.current[scrollKey];
-      if (target > 0 && Math.abs(window.scrollY - target) > 2) {
+      if (typeof target === "number" && Math.abs(window.scrollY - target) > 2) {
         restoreScroll(target);
       }
     };
@@ -129,8 +179,10 @@ function App() {
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      cancelRestoreScroll();
+      isRestoringRef.current = false;
     };
-  }, [scrollKey]);
+  }, [scrollKey, restoreScroll, cancelRestoreScroll]);
 
   // ── Scroll to Top/Bottom button ────────────────────────────
   const [scrollDirection, setScrollDirection] = useState("down");
@@ -146,17 +198,8 @@ function App() {
           const docHeight = document.documentElement.scrollHeight;
           const winHeight = window.innerHeight;
 
-          if (docHeight > winHeight + 150) {
-            setIsScrollVisible(true);
-          } else {
-            setIsScrollVisible(false);
-          }
-
-          if (scrollTop > (docHeight - winHeight) / 2) {
-            setScrollDirection("up");
-          } else {
-            setScrollDirection("down");
-          }
+          setIsScrollVisible(docHeight > winHeight + 150);
+          setScrollDirection(scrollTop > (docHeight - winHeight) / 2 ? "up" : "down");
           ticking = false;
         });
         ticking = true;
@@ -167,8 +210,8 @@ function App() {
     window.addEventListener("resize", updateScrollButton);
     updateScrollButton();
 
-    const observer = new MutationObserver(updateScrollButton);
-    observer.observe(document.body, { childList: true, subtree: true });
+    const observer = new ResizeObserver(updateScrollButton);
+    observer.observe(document.documentElement);
 
     return () => {
       window.removeEventListener("scroll", updateScrollButton);
@@ -186,43 +229,54 @@ function App() {
   };
 
   const activePage = pages.find((page) => page.id === activePageId);
-  const tasks = blocks.filter((block) => block.type === "task");
-  const openTasks = tasks.filter((task) => !task.metadata.completed && !task.metadata.failed);
 
-  // ── Sync UI updates (debounced) ─────────────────────────────
-  const syncDebounceRef = useRef(null);
+  const openTasks = useMemo(() => {
+    const archivedPageIds = getArchivedPageIds(pages);
+    return blocks.filter(
+      (block) =>
+        block.type === "task" &&
+        !block.metadata?.archived &&
+        !archivedPageIds.has(block.pageId) &&
+        !block.metadata.completed &&
+        !block.metadata.failed
+    );
+  }, [blocks, pages]);
+
+  // ── Sync UI updates ─────────────────────────────────────────
   useEffect(() => {
-    if (syncStatus.lastSyncedAt) {
-      if (syncDebounceRef.current) window.clearTimeout(syncDebounceRef.current);
-      syncDebounceRef.current = window.setTimeout(() => {
-        void useAppStore.getState().syncDbUpdates?.();
-        syncDebounceRef.current = null;
-      }, 300);
-    }
+    if (!syncStatus.lastSyncedAt && !(syncStatus.pulledRevision > 0)) return undefined;
+    let cancelled = false;
+    void (async () => {
+      await useAppStore.getState().syncDbUpdates?.();
+      if (cancelled || auth.loading || !auth.user) return;
+      const store = useAppStore.getState();
+      if (!store.loading && syncStatus.lastSyncedAt && store.workspaces.length === 0) {
+        await store.ensureDefaultWorkspace?.();
+      }
+    })();
     return () => {
-      if (syncDebounceRef.current) window.clearTimeout(syncDebounceRef.current);
+      cancelled = true;
     };
-  }, [syncStatus.lastSyncedAt]);
+  }, [syncStatus.lastSyncedAt, syncStatus.pulledRevision, auth.loading, auth.user, loading]);
 
   // ── Bootstrap ───────────────────────────────────────────────
   useEffect(() => {
     if (auth.loading) return;
+    if (auth.authEnabled && !auth.session) return;
     void initialize({ skipSeed: Boolean(auth.user) });
-  }, [initialize, auth.loading, auth.user]);
+  }, [initialize, auth.loading, auth.authEnabled, auth.session, auth.user]);
 
   // ── Theme sync ──────────────────────────────────────────────
   useEffect(() => {
     const isDark = theme === "dark";
-    
-    // Disable transitions temporarily to make theme switch instant
+
     document.documentElement.classList.add("disable-transitions");
     document.documentElement.classList.toggle("dark", isDark);
-    
-    // Re-enable transitions after browser paints the new theme
+
     const timer = setTimeout(() => {
       document.documentElement.classList.remove("disable-transitions");
     }, 50);
-    
+
     return () => clearTimeout(timer);
   }, [theme]);
 
@@ -231,19 +285,58 @@ function App() {
     const onKeyDown = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setCommandOpen(true);
+        setCommandOpen((prev) => !prev);
+        return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-        event.preventDefault();
-        void undoLastChange();
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
+        const target = event.target;
+        const isEditable =
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable ||
+            target.closest?.("[contenteditable]"));
+        if (!isEditable) {
+          event.preventDefault();
+          void undoLastChange();
+        }
+        return;
       }
       if (event.key === "Escape") {
-        setSidebarOpen(false);
+        if (commandOpen) setCommandOpen(false);
+        else if (taskModalParams) closeTaskModal();
+        else if (unarchiveModalPage) setUnarchiveModalPage(null);
+        else if (archivedPagesOpen) setArchivedPagesOpen(false);
+        else if (recycleBinOpen) setRecycleBinOpen(false);
+        else if (recoveryOpen) setRecoveryOpen(false);
+        else if (recurringTasksOpen) setRecurringTasksOpen(false);
+        else if (settingsOpen) setSettingsOpen(false);
+        else if (selectedTaskId) setSelectedTask(undefined);
+        else setSidebarOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undoLastChange]);
+  }, [
+    undoLastChange,
+    commandOpen,
+    taskModalParams,
+    closeTaskModal,
+    unarchiveModalPage,
+    setUnarchiveModalPage,
+    archivedPagesOpen,
+    setArchivedPagesOpen,
+    recycleBinOpen,
+    setRecycleBinOpen,
+    recoveryOpen,
+    setRecoveryOpen,
+    recurringTasksOpen,
+    setRecurringTasksOpen,
+    settingsOpen,
+    setSettingsOpen,
+    selectedTaskId,
+    setSelectedTask
+  ]);
 
   // ── Reminder polling ────────────────────────────────────────
   useEffect(() => {
@@ -253,18 +346,13 @@ function App() {
     return () => window.clearInterval(interval);
   }, [openTasks, setNotification]);
 
-  // ── Loading state ───────────────────────────────────────────
+  // ── Toast notifications ─────────────────────────────────────
   useEffect(() => {
     if (error) {
       toast.error(error);
+      setError(undefined);
     }
-  }, [error]);
-
-  useEffect(() => {
-    if (notification) {
-      toast.success(notification);
-    }
-  }, [notification]);
+  }, [error, setError]);
 
   if (auth.loading) {
     return (
@@ -306,7 +394,7 @@ function App() {
   // ── Main render ─────────────────────────────────────────────
   return (
     <main className="app-shell">
-      <div className={`layout-grid ${sidebarHidden ? 'layout-grid-collapsed' : ''}`}>
+      <div className={`layout-grid ${sidebarHidden ? "layout-grid-collapsed" : ""}`}>
         <div
           className={`sidebar-backdrop${sidebarOpen ? " sidebar-backdrop-visible" : ""}`}
           onClick={() => setSidebarOpen(false)}
@@ -323,7 +411,6 @@ function App() {
             onMenuToggle={handleMenuToggle}
             activePage={activePage}
             view={view}
-            sidebarHidden={sidebarHidden}
           />
           {view === "workspace" && activePage ? (
             <WorkspaceView pageId={activePage.id} />
@@ -352,14 +439,14 @@ function App() {
       {archivedPagesOpen ? <ArchivedPagesModal /> : null}
       {unarchiveModalPage ? <UnarchivePageModal /> : null}
       <ContextMenu />
-      <Toaster 
-        position="top-center" 
+      <Toaster
+        position="top-center"
         toastOptions={{
           className: "toast-success",
           error: {
             className: "toast-error"
           }
-        }} 
+        }}
       />
       {isScrollVisible && (
         <button

@@ -1,0 +1,227 @@
+/* ==========================================================================
+   STONES DESIGN SYSTEM — SEMANTIC TOKEN LAYER (v1.0)
+   Faithful to frontend/src/styles/base.css + components.css, extended with
+   unified semantic custom properties for future themeability & density modes.
+   ========================================================================== */
+
+:root {
+  /* ── Typography ──────────────────────────────────────────────────────── */
+  --st-font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --st-font-body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --st-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* ── Light Mode Surfaces & Ink ───────────────────────────────────────── */
+  --st-bg-canvas: #fff7e8;
+  --st-bg-shell:
+    radial-gradient(circle at 12% 8%, rgba(255, 220, 74, 0.32), transparent 28rem),
+    radial-gradient(circle at 90% 16%, rgba(33, 202, 255, 0.22), transparent 24rem),
+    linear-gradient(135deg, #fff7e8 0%, #f8efe0 52%, #fff2c9 100%);
+  --st-surface: #fffdf6;
+  --st-surface-raised: #ffffff;
+  --st-surface-muted: #f7f2e8;
+  --st-surface-completed: #e2dfd7;
+  --st-surface-focus: #fff7d1;
+  --st-surface-selected: #fff6cc;
+  --st-surface-info: #f1f5ff;
+  --st-surface-clipboard: #e6fbff;
+
+  --st-ink: #15120f;
+  --st-ink-strong: #111111;
+  --st-ink-secondary: #57534e;
+  --st-ink-muted: #78716c;
+  --st-ink-placeholder: #a8a29e;
+
+  --st-border: #111111;
+  --st-border-subtle: #d6d0c5;
+  --st-shadow-color: #111111;
+  --st-backdrop: rgba(17, 17, 17, 0.5);
+
+  /* ── Legacy Dark Mode Vars (1:1 parity with frontend/src/styles/base.css) */
+  --dark-text: #c8c3ba;
+  --dark-text-muted: #7a7670;
+  --dark-surface: #0c0e11;
+  --dark-surface-raised: #12151a;
+  --dark-surface-overlay: #181c22;
+  --dark-border: #1e232a;
+  --dark-shadow: #000000;
+  --dark-highlight: #1a1f26;
+  --dark-accent-yellow: #7a6200;
+  --dark-accent-green: #0a6b42;
+  --dark-accent-red: #5c1a1d;
+
+  /* ── Semantic Accents ────────────────────────────────────────────────── */
+  --st-accent-primary: #ffdc4a;
+  --st-accent-primary-ink: #111111;
+  --st-accent-action: #2ef2a6;
+  --st-accent-action-ink: #111111;
+  --st-accent-danger: #ff5a5f;
+  --st-accent-danger-ink: #111111;
+  --st-accent-warning: #ffb84d;
+  --st-accent-warning-ink: #111111;
+  --st-accent-info: #21caff;
+  --st-accent-info-ink: #111111;
+  --st-accent-lavender: #c4a8ff;
+  --st-accent-lavender-ink: #111111;
+  --st-accent-pink: #ff5ec4;
+  --st-accent-pink-ink: #111111;
+
+  /* ── Focus Ring & Selection ──────────────────────────────────────────── */
+  --st-focus-ring: #21caff;
+  --st-selection-bg: #ffdc4a;
+  --st-selection-ink: #111111;
+
+  /* ── Borders, Radii & Hard Offset Shadows ────────────────────────────── */
+  --st-bw-sm: 2px;
+  --st-bw-control: 3px;
+  --st-bw-card: 4px;
+  --st-bw-modal: 5px;
+
+  --st-radius-xs: 5px;
+  --st-radius-control: 7px;
+  --st-radius-card: 8px;
+  --st-radius-modal: 10px;
+  --st-radius-menu: 12px;
+  --st-radius-pill: 9999px;
+
+  --st-shadow-xs: 2px 2px 0 var(--st-shadow-color);
+  --st-shadow-sm: 4px 4px 0 var(--st-shadow-color);
+  --st-shadow-sm-hover: 6px 6px 0 var(--st-shadow-color);
+  --st-shadow-md: 7px 7px 0 var(--st-shadow-color);
+  --st-shadow-md-hover: 10px 10px 0 var(--st-shadow-color);
+  --st-shadow-lg: 9px 9px 0 var(--st-shadow-color);
+  --st-shadow-xl: 13px 13px 0 var(--st-shadow-color);
+  --st-shadow-pressed: 1px 1px 0 var(--st-shadow-color);
+
+  /* ── Density Scale (Default: Comfortable) ────────────────────────────── */
+  --st-control-min-h: 2.75rem;
+  --st-control-px: 0.85rem;
+  --st-control-py: 0.6rem;
+  --st-card-pad: 1.25rem;
+  --st-grid-gap: 1rem;
+
+  /* ── Motion ──────────────────────────────────────────────────────────── */
+  --st-ease: ease;
+  --st-dur-control: 120ms;
+  --st-dur-card: 150ms;
+  --st-dur-modal: 160ms;
+  --st-dur-drawer: 280ms;
+
+  /* ── Heatmap Levels ──────────────────────────────────────────────────── */
+  --st-heat-0: #f4efe4;
+  --st-heat-1: #95d5b2;
+  --st-heat-2: #40c077;
+  --st-heat-3: #2d6a4f;
+  --st-heat-4: #081c15;
+
+  /* ── Metric Warm Scale ───────────────────────────────────────────────── */
+  --st-metric-yellow: #ffdc4a;
+  --st-metric-amber: #fde047;
+  --st-metric-gold: #fef9c3;
+  --st-metric-lemon: #fef08a;
+  --st-metric-cream: #fef3c7;
+  --st-metric-sunshine: #fed7aa;
+  --st-metric-mustard: #fde68a;
+}
+
+/* ── Dark Mode Overrides ─────────────────────────────────────────────────── */
+.dark {
+  --st-bg-canvas: #08090b;
+  --st-bg-shell:
+    radial-gradient(circle at 12% 8%, rgba(255, 220, 74, 0.03), transparent 26rem),
+    radial-gradient(circle at 90% 16%, rgba(33, 202, 255, 0.02), transparent 22rem),
+    linear-gradient(135deg, #08090b 0%, #0a0c0f 52%, #08090b 100%);
+  --st-surface: var(--dark-surface);
+  --st-surface-raised: var(--dark-surface-raised);
+  --st-surface-muted: var(--dark-surface-overlay);
+  --st-surface-completed: #0d0e11;
+  --st-surface-focus: var(--dark-highlight);
+  --st-surface-selected: #2b1c00;
+  --st-surface-info: #12151a;
+  --st-surface-clipboard: #001a25;
+
+  --st-ink: var(--dark-text);
+  --st-ink-strong: #c8c3ba;
+  --st-ink-secondary: #b5afa6;
+  --st-ink-muted: #9a958d;
+  --st-ink-placeholder: #7a7670;
+
+  --st-border: var(--dark-border);
+  --st-border-subtle: #1e232a;
+  --st-shadow-color: var(--dark-shadow);
+  --st-backdrop: rgba(0, 0, 0, 0.7);
+
+  --st-accent-primary: var(--dark-accent-yellow);
+  --st-accent-primary-ink: #ffffff;
+  --st-accent-action: var(--dark-accent-green);
+  --st-accent-action-ink: #ffffff;
+  --st-accent-danger: var(--dark-accent-red);
+  --st-accent-danger-ink: #f3b8ba;
+  --st-accent-warning: #5c4000;
+  --st-accent-warning-ink: #ffd080;
+  --st-accent-info: #002535;
+  --st-accent-info-ink: #21caff;
+  --st-accent-lavender: #1a1040;
+  --st-accent-lavender-ink: #e0d4ff;
+  --st-accent-pink: #3d0030;
+  --st-accent-pink-ink: #ffb8e6;
+
+  --st-focus-ring: #ffdc4a;
+  --st-selection-bg: #0284c7;
+  --st-selection-ink: #ffffff;
+
+  --st-shadow-xs: 1.5px 1.5px 0 var(--dark-shadow);
+  --st-shadow-sm: 3px 3px 0 var(--dark-shadow);
+  --st-shadow-sm-hover: 5px 5px 0 var(--dark-shadow);
+  --st-shadow-md: 4px 4px 0 var(--dark-shadow);
+  --st-shadow-md-hover: 6px 6px 0 var(--dark-shadow);
+  --st-shadow-lg: 6px 6px 0 var(--dark-shadow);
+  --st-shadow-xl: 8px 8px 0 var(--dark-shadow);
+  --st-shadow-pressed: 1px 1px 0 var(--dark-shadow);
+
+  --st-heat-0: #0d1017;
+  --st-heat-1: #0e482b;
+  --st-heat-2: #136b3f;
+  --st-heat-3: #1cb268;
+  --st-heat-4: #2ef2a6;
+
+  --st-metric-yellow: #523600;
+  --st-metric-amber: #483a00;
+  --st-metric-gold: #39340b;
+  --st-metric-lemon: #3f3500;
+  --st-metric-cream: #3b2d08;
+  --st-metric-sunshine: #402208;
+  --st-metric-mustard: #423105;
+}
+
+/* ── Future Choice: Compact Density Mode ─────────────────────────────────── */
+[data-density="compact"] {
+  --st-bw-control: 2px;
+  --st-bw-card: 3px;
+  --st-control-min-h: 2.2rem;
+  --st-control-px: 0.65rem;
+  --st-control-py: 0.35rem;
+  --st-card-pad: 0.9rem;
+  --st-grid-gap: 0.7rem;
+  --st-shadow-sm: 2px 2px 0 var(--st-shadow-color);
+  --st-shadow-sm-hover: 4px 4px 0 var(--st-shadow-color);
+  --st-shadow-md: 4px 4px 0 var(--st-shadow-color);
+  --st-shadow-md-hover: 6px 6px 0 var(--st-shadow-color);
+}
+
+/* ── Instant Theme Switch Guard (matches frontend/src/index.css) ─────────── */
+.disable-transitions,
+.disable-transitions * {
+  transition: none !important;
+}
+
+/* ── Future Choice: Reduced Motion Support ───────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

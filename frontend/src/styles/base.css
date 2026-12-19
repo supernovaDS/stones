@@ -12,7 +12,6 @@
     --dark-highlight: #1a1f26;
     --dark-accent-yellow: #7a6200;
     --dark-accent-green: #0a6b42;
-    --dark-accent-blue: #003345;
     --dark-accent-red: #5c1a1d;
     font-family:
       Inter, ui-sans-serif, system-ui, -apple-system,
@@ -26,7 +25,7 @@
   h1, h2, h3, h4, h5, h6,
   .brand-word,
   .hero-title,
-  .block-type-title input {
+  .block-type-title textarea {
     font-family: "Space Grotesk", sans-serif;
   }
 

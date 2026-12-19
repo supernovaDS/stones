@@ -1,11 +1,23 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { BlockCard } from "../blocks";
 import { clsx } from "clsx";
 import { Archive, ChevronDown, ChevronUp, ClipboardPaste, Plus, FileText, CheckSquare, List, Code2, Link, Image, Heading, X } from "lucide-react";
 
 function AddBlockMenu({ pageId }) {
-  const { addTitleBlock, addNoteBlock, openTaskModal, addChecklistBlock, addCodeBlock, addLinkBlock, addImageBlock, theme } = useAppStore();
+  const { addTitleBlock, addNoteBlock, openTaskModal, addChecklistBlock, addCodeBlock, addLinkBlock, addImageBlock, theme } = useAppStore(
+    useShallow((state) => ({
+      addTitleBlock: state.addTitleBlock,
+      addNoteBlock: state.addNoteBlock,
+      openTaskModal: state.openTaskModal,
+      addChecklistBlock: state.addChecklistBlock,
+      addCodeBlock: state.addCodeBlock,
+      addLinkBlock: state.addLinkBlock,
+      addImageBlock: state.addImageBlock,
+      theme: state.theme
+    }))
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState("above");
 
@@ -97,8 +109,8 @@ function AddBlockMenu({ pageId }) {
 
       {isOpen && (
         <div className={clsx(
-          "absolute z-50 grid w-64 grid-cols-2 gap-2 rounded-xl border-[3px] border-black bg-white p-3 shadow-[6px_6px_0_#111] animate-in fade-in duration-150 dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[4px_4px_0_#000]",
-          position === "above" ? "bottom-20 slide-in-from-bottom-2" : "top-20 slide-in-from-top-2"
+          "absolute z-50 grid w-64 grid-cols-2 gap-2 rounded-xl border-[3px] border-black bg-white p-3 shadow-[6px_6px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[4px_4px_0_#000]",
+          position === "above" ? "bottom-20" : "top-20"
         )}>
           <button
             className="nb-button col-span-2 flex items-center gap-3 p-2.5 transition hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#111]"
@@ -149,16 +161,35 @@ function AddBlockMenu({ pageId }) {
 }
 
 export function WorkspaceView({ pageId }) {
-  const { blocks, pages, clipboard, pasteBlock, clearClipboard } = useAppStore();
+  const { blocks, clipboard, pasteBlock, clearClipboard } = useAppStore(
+    useShallow((state) => ({
+      blocks: state.blocks,
+      clipboard: state.clipboard,
+      pasteBlock: state.pasteBlock,
+      clearClipboard: state.clearClipboard
+    }))
+  );
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
 
-  const page = pages.find((item) => item.id === pageId);
-  const pageBlocks = blocks
-    .filter((block) => block.pageId === pageId)
-    .sort((a, b) => a.order - b.order);
+  const pageBlocks = useMemo(
+    () => blocks.filter((block) => block.pageId === pageId).sort((a, b) => a.order - b.order),
+    [blocks, pageId]
+  );
 
-  const activeBlocks = pageBlocks.filter((block) => !block.metadata.archived);
-  const archivedBlocks = pageBlocks.filter((block) => block.metadata.archived);
+  const activeBlocks = useMemo(
+    () => pageBlocks.filter((block) => !block.metadata?.archived),
+    [pageBlocks]
+  );
+  const archivedBlocks = useMemo(
+    () => pageBlocks.filter((block) => block.metadata?.archived),
+    [pageBlocks]
+  );
+
+  const clipboardBlocks = useMemo(() => {
+    if (!Array.isArray(clipboard) || clipboard.length === 0) return [];
+    const blockById = new Map(blocks.map((b) => [b.id, b]));
+    return clipboard.map((id) => blockById.get(id)).filter(Boolean);
+  }, [blocks, clipboard]);
 
   return (
     <div className="bento-grid">
@@ -176,7 +207,7 @@ export function WorkspaceView({ pageId }) {
         )}
         <AddBlockMenu pageId={pageId} />
 
-        {clipboard?.length > 0 && (
+        {clipboardBlocks.length > 0 && (
           <div className="bento-card flex items-center justify-between gap-4 border-[3px] border-dashed border-[#21caff] bg-[#e6fbff] p-4 dark:border-[#004d66] dark:bg-[#001a25]">
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-black bg-[#21caff] dark:border-[#1e232a] dark:bg-[#002535]">
@@ -185,14 +216,18 @@ export function WorkspaceView({ pageId }) {
               <div className="min-w-0">
                 <p className="text-sm font-black uppercase tracking-wide text-stone-600 dark:text-[#7a7670]">Clipboard</p>
                 <p className="truncate font-bold text-black dark:text-[#c8c3ba]">
-                  {clipboard.length === 1 
-                    ? (clipboard[0].type === "task" ? clipboard[0].content.title : clipboard[0].type === "note" ? (clipboard[0].content.text?.slice(0, 50) || "Note") : `${clipboard[0].type.charAt(0).toUpperCase() + clipboard[0].type.slice(1)} block`)
-                    : `${clipboard.length} blocks selected`}
+                  {clipboardBlocks.length === 1
+                    ? clipboardBlocks[0].type === "task"
+                      ? clipboardBlocks[0].content?.title || "Task"
+                      : clipboardBlocks[0].type === "note"
+                        ? clipboardBlocks[0].content?.text?.slice(0, 50) || "Note"
+                        : `${clipboardBlocks[0].type.charAt(0).toUpperCase() + clipboardBlocks[0].type.slice(1)} block`
+                    : `${clipboardBlocks.length} blocks selected`}
                 </p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {!clipboard.every(b => b.pageId === pageId) && (
+              {!clipboardBlocks.every((b) => b.pageId === pageId) && (
                 <button
                   className="nb-button primary flex items-center gap-2 px-4 py-2 text-sm font-black"
                   onClick={() => void pasteBlock(pageId)}
@@ -201,7 +236,7 @@ export function WorkspaceView({ pageId }) {
                   <ClipboardPaste size={16} /> Paste here
                 </button>
               )}
-              {clipboard.every(b => b.pageId === pageId) && (
+              {clipboardBlocks.every((b) => b.pageId === pageId) && (
                 <span className="text-xs font-black text-stone-400 dark:text-[#5a5650]">
                   Navigate to another page to paste
                 </span>

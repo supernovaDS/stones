@@ -1,10 +1,18 @@
 import { History, X } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { formatShortDate } from "../../utils/date";
 import { HeaderButton, IconButton } from "../ui";
 
 export function RecoveryModal() {
-  const { recentlyDeleted, restoreDeletedItem, dismissDeletedItem, setRecoveryOpen } = useAppStore();
+  const { recentlyDeleted, restoreDeletedItem, dismissDeletedItem, setRecoveryOpen } = useAppStore(
+    useShallow((state) => ({
+      recentlyDeleted: state.recentlyDeleted,
+      restoreDeletedItem: state.restoreDeletedItem,
+      dismissDeletedItem: state.dismissDeletedItem,
+      setRecoveryOpen: state.setRecoveryOpen
+    }))
+  );
 
   return (
     <div className="modal-backdrop place-items-start pt-24" onClick={() => setRecoveryOpen(false)}>

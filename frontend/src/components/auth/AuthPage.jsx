@@ -1,5 +1,5 @@
 import { Cloud, Lock, Mail, CheckCircle } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 
@@ -27,13 +27,13 @@ export function AuthPage() {
     const hasUpper = /[A-Z]/.test(pwd);
     const hasLower = /[a-z]/.test(pwd);
     const hasNumber = /[0-9]/.test(pwd);
-    const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(pwd);
+    const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
     return pwd.length >= minLength && hasUpper && hasLower && hasNumber && hasSpecial;
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    
+
     if (mode === "signup" && !validatePassword(password)) {
       toast.error("Password must be at least 8 characters long and include an uppercase letter, lowercase letter, number, and special character.");
       return;
@@ -43,7 +43,6 @@ export function AuthPage() {
     try {
       if (mode === "signup") {
         const data = await signUp({ email, password });
-        // If signup succeeded but no session yet, email confirmation is required
         if (data?.user && !data.session) {
           setEmailSent(true);
           toast.success("Check your email to verify your account!");
@@ -165,7 +164,7 @@ export function AuthPage() {
               <input
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 className="min-w-0 flex-1 bg-transparent outline-none"
-                minLength={6}
+                minLength={mode === "signup" ? 8 : 6}
                 onChange={(event) => setPassword(event.target.value)}
                 required
                 type="password"

@@ -1,0 +1,671 @@
+/* ==========================================================================
+   STONES DESIGN SYSTEM — FUTURE COMPONENTS LIBRARY (v1.1+ Proposals)
+   10 drop-in Neo-Brutalist components built strictly consistent with Stones'
+   current borders, hard offset shadows, warm parchment / obsidian surfaces,
+   and Space Grotesk + Inter visual hierarchy.
+   Wrapped in @layer components for zero-conflict Tailwind CSS v4 adoption.
+   ========================================================================== */
+
+@keyframes st-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@layer components {
+/* ── 1. Tabs Bar (.st-tabs) ──────────────────────────────────────────────── */
+.st-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.st-tablist {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.35rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-muted);
+  box-shadow: var(--st-shadow-sm);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.st-tab {
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--st-ink-secondary);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 900;
+  transition: transform 110ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.st-tab:hover:not([aria-selected="true"]) {
+  color: var(--st-ink-strong);
+  border-color: var(--st-border);
+}
+
+.st-tab[aria-selected="true"] {
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  border-color: var(--st-border);
+  box-shadow: var(--st-shadow-xs);
+  transform: translate(-1px, -1px);
+}
+
+.st-tabpanel {
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  padding: 1rem 1.15rem;
+  box-shadow: var(--st-shadow-sm);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.st-tabpanel[hidden] {
+  display: none;
+}
+
+/* ── 2. Toggle Switch (.st-switch) ───────────────────────────────────────── */
+.st-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.st-switch.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.st-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.st-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 3.1rem;
+  height: 1.75rem;
+  padding: 3px;
+  border-radius: var(--st-radius-pill);
+  border: 3px solid var(--st-border);
+  background: var(--st-surface-muted);
+  box-shadow: var(--st-shadow-xs);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+  flex-shrink: 0;
+}
+
+.st-switch-thumb {
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: var(--st-radius-pill);
+  border: 2px solid var(--st-border);
+  background: var(--st-surface-raised);
+  box-shadow: 1.5px 1.5px 0 var(--st-shadow-color);
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.st-switch input:checked + .st-switch-track {
+  background: var(--st-accent-action);
+}
+
+.st-switch input:checked + .st-switch-track .st-switch-thumb {
+  transform: translateX(1.32rem);
+}
+
+.st-switch input:focus-visible + .st-switch-track {
+  outline: 3px solid var(--st-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ── 3. Callout / Alert Banner (.st-callout) ─────────────────────────────── */
+.st-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  padding: 0.95rem 1.05rem;
+  box-shadow: var(--st-shadow-sm);
+  background: var(--st-surface-info);
+}
+
+.st-callout-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 7px;
+  border: 2px solid var(--st-border);
+  box-shadow: var(--st-shadow-xs);
+  flex-shrink: 0;
+  font-weight: 900;
+  font-size: 0.9rem;
+}
+
+.st-callout-title {
+  margin: 0;
+  font-family: var(--st-font-display);
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
+.st-callout-body {
+  margin: 0.25rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--st-ink-secondary);
+}
+
+.st-callout.info { background: #e6fbff; }
+.st-callout.info .st-callout-icon { background: #21caff; color: #111111; }
+.dark .st-callout.info { background: #071b24; }
+.dark .st-callout.info .st-callout-icon { background: #003850; color: #21caff; }
+
+.st-callout.success { background: #e7fdf3; }
+.st-callout.success .st-callout-icon { background: #2ef2a6; color: #111111; }
+.dark .st-callout.success { background: #081e15; }
+.dark .st-callout.success .st-callout-icon { background: #0a6b42; color: #6fd09a; }
+
+.st-callout.warning { background: #fff6cc; }
+.st-callout.warning .st-callout-icon { background: #ffdc4a; color: #111111; }
+.dark .st-callout.warning { background: #211805; }
+.dark .st-callout.warning .st-callout-icon { background: #7a6200; color: #ffdc4a; }
+
+.st-callout.danger { background: #ffeaea; }
+.st-callout.danger .st-callout-icon { background: #ff5a5f; color: #111111; }
+.dark .st-callout.danger { background: #230c0e; }
+.dark .st-callout.danger .st-callout-icon { background: #5c1a1d; color: #e8a0a2; }
+
+/* ── 4. Tag & Filter Chips (.st-chip) ────────────────────────────────────── */
+.st-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.st-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 2px solid var(--st-border);
+  border-radius: var(--st-radius-pill);
+  background: var(--st-surface-raised);
+  color: var(--st-ink-strong);
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 900;
+  box-shadow: var(--st-shadow-xs);
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 140ms ease;
+}
+
+.st-chip[hidden] {
+  display: none;
+}
+
+.st-chip:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--st-shadow-color);
+}
+
+.st-chip.mint { background: var(--st-accent-action); color: var(--st-accent-action-ink); }
+.st-chip.cyan { background: var(--st-accent-info); color: var(--st-accent-info-ink); }
+.st-chip.lavender { background: var(--st-accent-lavender); color: var(--st-accent-lavender-ink); }
+
+.st-chip[aria-pressed="true"],
+.st-chip.active {
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--st-shadow-color);
+}
+
+.st-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: var(--st-radius-pill);
+  border: 1.5px solid var(--st-border);
+  background: var(--st-surface);
+  color: var(--st-ink-strong);
+  font-size: 0.72rem;
+  line-height: 1;
+  padding: 0;
+}
+
+.st-chip-remove:hover {
+  background: var(--st-accent-danger);
+  color: var(--st-accent-danger-ink);
+}
+
+/* ── 5. Progress Bar & Stepper (.st-progress, .st-stepper) ───────────────── */
+.st-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.st-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.st-progress-track {
+  height: 0.95rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--st-radius-pill);
+  border: 2.5px solid var(--st-border);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-xs);
+}
+
+.st-progress-fill {
+  height: 100%;
+  background: var(--st-accent-action);
+  border-right: 2px solid var(--st-border);
+  transition: width 260ms ease;
+}
+
+.st-progress-fill.primary {
+  background: var(--st-accent-primary);
+}
+
+.st-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.st-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 2.5px solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  padding: 0.45rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 900;
+  box-shadow: var(--st-shadow-xs);
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+
+.st-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 5px;
+  border: 2px solid var(--st-border);
+  background: var(--st-surface-muted);
+  font-size: 0.72rem;
+}
+
+.st-step.done {
+  background: var(--st-accent-action);
+  color: var(--st-accent-action-ink);
+}
+
+.st-step.done .st-step-num {
+  background: #ffffff;
+  color: #111111;
+}
+
+.dark .st-step.done .st-step-num {
+  background: #0a3d28;
+  color: #ffffff;
+}
+
+.st-step.current {
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  transform: translate(-1px, -1px);
+  box-shadow: var(--st-shadow-sm);
+}
+
+.st-step-connector {
+  width: 1.25rem;
+  height: 3px;
+  background: var(--st-border);
+  border-radius: 2px;
+}
+
+/* ── 6. Accordion (.st-accordion) ────────────────────────────────────────── */
+.st-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.st-accordion-item {
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-sm);
+  overflow: hidden;
+}
+
+.st-accordion-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 0;
+  background: transparent;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.st-accordion-trigger:hover {
+  background: var(--st-surface-muted);
+}
+
+.st-accordion-chevron {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 5px;
+  border: 2px solid var(--st-border);
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  transition: transform 160ms ease;
+  flex-shrink: 0;
+}
+
+.st-accordion-trigger[aria-expanded="true"] .st-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.st-accordion-content {
+  border-top: 2px dashed var(--st-border-subtle);
+  padding: 0.85rem 1rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--st-ink-secondary);
+}
+
+.st-accordion-content[hidden] {
+  display: none;
+}
+
+/* ── 7. Tooltip (.st-tooltip) ────────────────────────────────────────────── */
+.st-tooltip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.st-tooltip-bubble {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  padding: 0.38rem 0.68rem;
+  border-radius: 6px;
+  border: 2px solid var(--st-border);
+  background: #111111;
+  color: #fffdf6;
+  box-shadow: 3px 3px 0 #ffdc4a;
+  font-size: 0.74rem;
+  font-weight: 900;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 40;
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+
+.dark .st-tooltip-bubble {
+  background: #ffdc4a;
+  color: #111111;
+  border-color: #000000;
+  box-shadow: 3px 3px 0 #000000;
+}
+
+.st-tooltip-wrap:hover .st-tooltip-bubble,
+.st-tooltip-wrap:focus-within .st-tooltip-bubble {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ── 8. Empty State & Skeleton Loader (.st-empty, .st-skeleton) ──────────── */
+.st-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.6rem;
+  padding: 1.85rem 1.25rem;
+  border: 3px dashed var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface);
+}
+
+.st-empty[hidden] {
+  display: none;
+}
+
+.st-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 10px;
+  border: 3px solid var(--st-border);
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  box-shadow: var(--st-shadow-xs);
+}
+
+.st-empty h4 {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.st-empty p {
+  margin: 0;
+  max-width: 24rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--st-ink-muted);
+}
+
+.st-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-sm);
+}
+
+.st-skeleton {
+  height: 0.85rem;
+  border-radius: 5px;
+  border: 1.5px solid var(--st-border-subtle);
+  background: linear-gradient(90deg, var(--st-surface-muted) 25%, var(--st-surface-focus) 50%, var(--st-surface-muted) 75%);
+  background-size: 200% 100%;
+  animation: st-shimmer 1.6s linear infinite;
+}
+
+.st-skeleton.title { height: 1.25rem; width: 58%; }
+.st-skeleton.short { width: 38%; }
+
+/* ── 9. Calendar Time-Block Slot (.st-timeblock) ─────────────────────────── */
+.st-timeblock-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.st-timeblock {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  padding: 0.75rem 0.9rem;
+  box-shadow: var(--st-shadow-sm);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.st-timeblock:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--st-shadow-sm-hover);
+}
+
+.st-timeblock-time {
+  font-family: var(--st-font-mono);
+  font-size: 0.75rem;
+  font-weight: 900;
+  padding: 0.25rem 0.5rem;
+  border-radius: 5px;
+  border: 2px solid var(--st-border);
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  white-space: nowrap;
+}
+
+.st-timeblock.conflict {
+  background: #ffeaea;
+  border-style: dashed;
+}
+
+.dark .st-timeblock.conflict {
+  background: #230c0e;
+}
+
+.st-timeblock.conflict .st-timeblock-time {
+  background: var(--st-accent-danger);
+  color: var(--st-accent-danger-ink);
+}
+
+.st-timeblock-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 900;
+}
+
+.st-timeblock-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--st-ink-secondary);
+}
+
+/* ── 10. Slash Command Menu (.st-slash-menu) ─────────────────────────────── */
+.st-slash-menu {
+  width: min(100%, 22rem);
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-menu);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-md);
+  overflow: hidden;
+}
+
+.st-slash-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 3px solid var(--st-border);
+  background: var(--st-surface);
+}
+
+.st-slash-search input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.st-slash-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem;
+  gap: 0.2rem;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.st-slash-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+
+.st-slash-item[hidden] {
+  display: none;
+}
+
+.st-slash-item:hover,
+.st-slash-item.is-highlighted {
+  background: var(--st-surface-selected);
+  border-color: var(--st-border);
+}
+
+.st-slash-badge {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 6px;
+  border: 2px solid var(--st-border);
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #111111;
+  flex-shrink: 0;
+}
+
+.st-slash-name {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.st-slash-desc {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--st-ink-secondary);
+}
+}

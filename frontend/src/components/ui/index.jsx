@@ -24,16 +24,7 @@ export function Metric({ label, value, color }) {
     lemon: "bg-[#fef08a] dark:bg-[#3f3500]",
     cream: "bg-[#fef3c7] dark:bg-[#3b2d08]",
     sunshine: "bg-[#fed7aa] dark:bg-[#402208]",
-    mustard: "bg-[#fde68a] dark:bg-[#423105]",
-
-    // Aliases to ensure all color references resolve to yellow shades
-    blue: "bg-[#fef9c3] dark:bg-[#39340b]",
-    green: "bg-[#fde047] dark:bg-[#483a00]",
-    red: "bg-[#fde68a] dark:bg-[#423105]",
-    purple: "bg-[#ffdc4a] dark:bg-[#523600]",
-    pink: "bg-[#fef08a] dark:bg-[#3f3500]",
-    teal: "bg-[#fef3c7] dark:bg-[#3b2d08]",
-    orange: "bg-[#fed7aa] dark:bg-[#402208]"
+    mustard: "bg-[#fde68a] dark:bg-[#423105]"
   };
   return (
     <div className={clsx("bento-card p-3 text-black dark:text-[#c8c3ba]", colors[color] ?? "bg-[#ffdc4a] dark:bg-[#523600]")}>
@@ -42,7 +33,6 @@ export function Metric({ label, value, color }) {
     </div>
   );
 }
-
 
 export function Badge({ children, tone }) {
   return (
@@ -57,5 +47,3 @@ export function Badge({ children, tone }) {
 
 export { Checkbox } from "./Checkbox";
 export { ContextMenu } from "./ContextMenu";
-export { BentoCard } from "./BentoCard";
-export { PriorityBadge } from "./PriorityBadge";

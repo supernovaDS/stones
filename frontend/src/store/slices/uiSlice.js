@@ -1,8 +1,11 @@
+import { toast } from "sonner";
 import { db } from "../../db/schema";
 import {
   defaultSidebarHidden,
   defaultTheme
 } from "../storeHelpers";
+
+let _errorTimer = null;
 
 export const createUiSlice = (set, get) => ({
   theme: defaultTheme(),
@@ -14,12 +17,16 @@ export const createUiSlice = (set, get) => ({
   archivedPagesOpen: false,
   unarchiveModalPage: null,
   contextMenu: { visible: false, x: 0, y: 0, blockId: null },
-  notification: undefined,
   error: undefined,
   editingRepeatedTaskId: null,
+  recurringTaskDraft: null,
 
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-  setRecurringTasksOpen: (recurringTasksOpen) => set({ recurringTasksOpen }),
+  setRecurringTasksOpen: (recurringTasksOpen) =>
+    set((state) => ({
+      recurringTasksOpen,
+      recurringTaskDraft: recurringTasksOpen ? state.recurringTaskDraft : null
+    })),
   setRecycleBinOpen: (recycleBinOpen) => set({ recycleBinOpen }),
   setRecoveryOpen: (recoveryOpen) => set({ recoveryOpen }),
   setArchivedPagesOpen: (archivedPagesOpen) => set({ archivedPagesOpen }),
@@ -34,6 +41,13 @@ export const createUiSlice = (set, get) => ({
   },
 
   setEditingRepeatedTaskId: (editingRepeatedTaskId) => set({ editingRepeatedTaskId }),
+  openRecurringTaskCreator: (draft = {}) =>
+    set({
+      recurringTasksOpen: true,
+      editingRepeatedTaskId: null,
+      recurringTaskDraft: draft
+    }),
+  clearRecurringTaskDraft: () => set({ recurringTaskDraft: null }),
 
   setTheme: async (theme) => {
     localStorage.setItem("stones-theme", theme);
@@ -42,22 +56,25 @@ export const createUiSlice = (set, get) => ({
   },
 
   setNotification: (msg) => {
-    set({ notification: msg });
-    setTimeout(() => {
-      if (get().notification === msg) {
-        set({ notification: undefined });
-      }
-    }, 3000);
+    if (!msg) return;
+    toast.success(msg);
   },
 
   setError: (msg) => {
-    set({ error: msg });
-    if (msg) {
-      setTimeout(() => {
-        if (get().error === msg) {
-          set({ error: undefined });
-        }
-      }, 3000);
+    if (_errorTimer) {
+      clearTimeout(_errorTimer);
+      _errorTimer = null;
     }
+    if (!msg) {
+      set({ error: undefined });
+      return;
+    }
+    set({ error: msg });
+    _errorTimer = setTimeout(() => {
+      _errorTimer = null;
+      if (get().error === msg) {
+        set({ error: undefined });
+      }
+    }, 3000);
   }
 });

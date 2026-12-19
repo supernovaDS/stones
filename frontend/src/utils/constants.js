@@ -12,18 +12,3 @@ export const priorityClasses = {
   medium: "priority-medium",
   low: "priority-low"
 };
-
-export const priorityRail = {
-  high: "border-l-[#ff5a5f]",
-  medium: "border-l-[#ffb84d]",
-  low: "border-l-[#2ef2a6]"
-};
-
-export const blockTypeRail = {
-  note: "border-l-[#21caff]",
-  checklist: "border-l-[#a78bfa]",
-  code: "border-l-[#ffdc4a]",
-  link: "border-l-[#7c3aed]",
-  image: "border-l-[#ff5ec4]",
-  title: "border-l-[#ffb84d]"
-};

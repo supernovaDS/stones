@@ -1,7 +1,7 @@
 import { X, LogOut, User, Moon, Sun, Trash2, Archive } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useAuth } from "../../contexts/AuthContext";
 import { useAppStore } from "../../store/useAppStore";
-import { clsx } from "clsx";
 import { SyncStatusIndicator } from "../sync/SyncStatusIndicator";
 
 export function SettingsModal({ syncStatus }) {
@@ -11,11 +11,18 @@ export function SettingsModal({ syncStatus }) {
     setSettingsOpen,
     setRecycleBinOpen,
     setArchivedPagesOpen,
-    pages
-  } = useAppStore();
+    archivedCount
+  } = useAppStore(
+    useShallow((state) => ({
+      theme: state.theme,
+      setTheme: state.setTheme,
+      setSettingsOpen: state.setSettingsOpen,
+      setRecycleBinOpen: state.setRecycleBinOpen,
+      setArchivedPagesOpen: state.setArchivedPagesOpen,
+      archivedCount: state.pages.filter((p) => p.archived).length
+    }))
+  );
   const { user, signOut } = useAuth();
-
-  const archivedCount = pages.filter((p) => p.archived).length;
 
   return (
     <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}>

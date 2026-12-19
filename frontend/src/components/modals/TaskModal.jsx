@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { toDateInput, toTimeInput } from "../../utils/date";
 
 export function TaskModal({ initialParams, onClose, onSubmit }) {
   const [title, setTitle] = useState(initialParams?.title ?? "");
   const [notes, setNotes] = useState(initialParams?.notes ?? "");
   const [priority, setPriority] = useState(initialParams?.priority ?? "medium");
-  const [deadline, setDeadline] = useState(initialParams?.deadline ?? "");
-  const [time, setTime] = useState(initialParams?.time ?? "");
+  const [deadline, setDeadline] = useState(() => toDateInput(initialParams?.deadline ?? ""));
+  const [time, setTime] = useState(() => initialParams?.time ?? toTimeInput(initialParams?.deadline ?? ""));
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -14,7 +15,7 @@ export function TaskModal({ initialParams, onClose, onSubmit }) {
         title: title.trim(),
         notes: notes.trim(),
         priority,
-        deadline: deadline ? (time ? `${deadline}T${time}` : `${deadline}T23:59`) : undefined,
+        deadline: deadline ? (time ? `${deadline}T${time}` : deadline) : undefined,
         pageId: initialParams?.pageId,
         sourceBlockId: initialParams?.sourceBlockId
       });

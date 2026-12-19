@@ -1,0 +1,55 @@
+name: Deploy Stones Design System to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "design-system/**"
+      - ".github/workflows/design-system-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Stage static Design System site
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp design-system/.nojekyll \
+            design-system/index.html \
+            design-system/tokens.css \
+            design-system/tokens.json \
+            design-system/components.css \
+            design-system/future-components.css \
+            design-system/docs.css \
+            design-system/app.js \
+            _site/
+          cp -r design-system/assets _site/assets
+
+      - name: Upload Stones Design System artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: "./_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

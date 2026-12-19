@@ -13,3 +13,31 @@ const envSchema = z.object({
 
 export const env = envSchema.parse(process.env);
 
+export const parseAllowedOrigins = (rawCorsOrigin = env.CORS_ORIGIN) =>
+  String(rawCorsOrigin)
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+export const buildCorsOptions = (rawCorsOrigin = env.CORS_ORIGIN) => {
+  const allowedOrigins = parseAllowedOrigins(rawCorsOrigin);
+
+  if (allowedOrigins.includes("*")) {
+    return {
+      origin: "*",
+      credentials: false
+    };
+  }
+
+  return {
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    credentials: true
+  };
+};
+

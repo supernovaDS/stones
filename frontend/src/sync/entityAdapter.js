@@ -38,6 +38,8 @@ function toRemotePage(local, userId, fallbackId) {
     workspace_id: local.workspaceId,
     section_id: local.sectionId ?? null,
     title: local.title ?? "",
+    archived: Boolean(local.archived),
+    archived_at: local.archivedAt ?? null,
     created_at: local.createdAt ?? nowIso(),
     updated_at: local.updatedAt ?? local.createdAt ?? nowIso(),
     deleted: Boolean(local.deleted)
@@ -88,6 +90,8 @@ function fromRemotePage(remote) {
     workspaceId: remote.workspace_id,
     sectionId: remote.section_id,
     title: remote.title ?? "",
+    archived: Boolean(remote.archived),
+    archivedAt: remote.archived_at ?? undefined,
     createdAt: remote.created_at,
     updatedAt: remote.updated_at
   };

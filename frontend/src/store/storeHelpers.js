@@ -1,9 +1,16 @@
 import { db } from "../db/schema";
-import { enqueueMutation } from "../sync/syncQueue";
-export { enqueueMutation };
-
-import { nextRecurringDate, todayIso } from "../utils/date";
+import { enqueueMutations } from "../sync/syncQueue";
+import { toDateInput, todayIso } from "../utils/date";
+import { parseTimestampMs } from "../utils/helpers";
 import { createUuid } from "../utils/ids";
+import {
+  finalizePausedRangesForEnd,
+  getEffectivePauseDate,
+  resolveRecurringEndDate
+} from "../utils/recurrence";
+
+export const MAX_RECENTLY_DELETED = 50;
+export const RECYCLE_BIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const createId = (prefix) => `${prefix}_${createUuid()}`;
 export const nowIso = () => new Date().toISOString();
@@ -12,6 +19,35 @@ export const sortSections = (sections) => [...sections].sort((a, b) => a.order -
 
 export const defaultTheme = () => localStorage.getItem("stones-theme") ?? "light";
 export const defaultSidebarHidden = () => localStorage.getItem("stones-sidebar-hidden") === "true";
+
+export const capRecentlyDeleted = (items) =>
+  Array.isArray(items) ? items.slice(0, MAX_RECENTLY_DELETED) : [];
+
+export const pruneClipboardIds = (clipboard, removedIds) => {
+  if (!Array.isArray(clipboard) || clipboard.length === 0) return [];
+  if (!removedIds || removedIds.size === 0) {
+    return clipboard.filter((id) => typeof id === "string");
+  }
+  return clipboard.filter((id) => typeof id === "string" && !removedIds.has(id));
+};
+
+export const normalizeDeletedPagesBin = (bin, nowMs = Date.now()) => {
+  if (!Array.isArray(bin)) return [];
+  const cutoffMs = nowMs - RECYCLE_BIN_RETENTION_MS;
+  const seenPageIds = new Set();
+  const normalized = [];
+
+  for (const item of bin) {
+    if (!item || !item.page?.id) continue;
+    const deletedMs = parseTimestampMs(item.deletedAt);
+    if (!deletedMs || deletedMs < cutoffMs) continue;
+    if (seenPageIds.has(item.page.id)) continue;
+    seenPageIds.add(item.page.id);
+    normalized.push(item);
+  }
+
+  return normalized;
+};
 
 export const getUniquePageTitle = (baseTitle, existingPages, excludeId = null) => {
   let title = baseTitle;
@@ -28,7 +64,8 @@ export const seedData = () => {
   const workspace = {
     id: createId("workspace"),
     title: "Personal Workspace",
-    createdAt
+    createdAt,
+    updatedAt: createdAt
   };
   const section = {
     id: createId("section"),
@@ -43,63 +80,116 @@ export const seedData = () => {
 
 export const deduplicateSections = async (sections) => {
   if (!sections || sections.length <= 1) return sections;
+  const ordered = [...sections].sort((a, b) => {
+    const timeDiff = parseTimestampMs(a.createdAt) - parseTimestampMs(b.createdAt);
+    if (timeDiff !== 0) return timeDiff;
+    return String(a.id).localeCompare(String(b.id));
+  });
   const seen = new Map();
   const keep = [];
-  const removeIds = [];
+  const duplicates = [];
 
-  for (const sec of sections) {
+  for (const sec of ordered) {
     const key = `${sec.workspaceId || "default"}_${(sec.title || "").trim().toLowerCase()}`;
     if (seen.has(key)) {
-      removeIds.push(sec.id);
+      duplicates.push({ duplicate: sec, target: seen.get(key) });
     } else {
       seen.set(key, sec);
       keep.push(sec);
     }
   }
 
-  if (removeIds.length > 0) {
+  if (duplicates.length > 0) {
+    const updatedAt = nowIso();
+    const pagesToSync = [];
+
     await db.transaction("rw", db.sections, db.pages, async () => {
-      for (const id of removeIds) {
-        await db.sections.delete(id);
-        const orphanPages = await db.pages.where("sectionId").equals(id).toArray();
-        const primary = keep[0];
-        if (primary) {
+      const duplicateIds = duplicates.map(({ duplicate }) => duplicate.id);
+      await db.sections.bulkDelete(duplicateIds);
+
+      for (const { duplicate, target } of duplicates) {
+        const orphanPages = await db.pages.where("sectionId").equals(duplicate.id).toArray();
+        const primary = target || keep[0];
+        if (primary && orphanPages.length > 0) {
           for (const p of orphanPages) {
-            await db.pages.update(p.id, { sectionId: primary.id });
+            pagesToSync.push({ ...p, sectionId: primary.id, updatedAt });
           }
         }
       }
+
+      if (pagesToSync.length > 0) {
+        await db.pages.bulkPut(pagesToSync);
+      }
     });
+
+    await enqueueMutations([
+      ...duplicates.map(({ duplicate }) => ({
+        entity: "section",
+        entityId: duplicate.id,
+        operation: "delete",
+        payload: duplicate
+      })),
+      ...pagesToSync.map((p) => ({
+        entity: "page",
+        entityId: p.id,
+        operation: "upsert",
+        payload: p
+      }))
+    ]);
   }
 
   return keep;
 };
 
+const addBlockQueues = new Map();
+
 export const addBlock = async (get, set, pageId, type, content, metadata = {}, extra = {}) => {
   if (!pageId) return;
-  pushUndoSnapshot(get, set, `create ${type}`);
-  const state = get();
-  const order =
-    Math.max(
-      0,
-      ...state.blocks
-        .filter((block) => block.pageId === pageId)
-        .map((block) => block.order)
-    ) + 1;
-  const createdAt = nowIso();
-  const block = {
-    id: createId("block"),
-    pageId,
-    type,
-    order,
-    content,
-    metadata: { createdAt, updatedAt: createdAt, ...metadata },
-    ...extra
-  };
-  await db.blocks.add(block);
-  await enqueueMutation("block", block.id, "upsert", block);
-  set((current) => ({ blocks: sortBlocks([...current.blocks, block]) }));
-  get().setNotification(`${type.charAt(0).toUpperCase() + type.slice(1)} added`);
+
+  const prev = addBlockQueues.get(pageId) || Promise.resolve();
+  const task = prev
+    .catch(() => {})
+    .then(async () => {
+      pushUndoSnapshot(get, set, `create ${type}`);
+
+      let createdBlock = null;
+      set((current) => {
+        const order =
+          Math.max(
+            0,
+            ...current.blocks
+              .filter((block) => block.pageId === pageId)
+              .map((block) => block.order)
+          ) + 1;
+        const createdAt = nowIso();
+        createdBlock = {
+          id: createId("block"),
+          pageId,
+          type,
+          order,
+          content,
+          metadata: { createdAt, updatedAt: createdAt, ...metadata },
+          ...extra
+        };
+        return { blocks: sortBlocks([...current.blocks, createdBlock]) };
+      });
+
+      if (!createdBlock) return;
+      await db.blocks.put(createdBlock);
+      await enqueueMutations([
+        { entity: "block", entityId: createdBlock.id, operation: "upsert", payload: createdBlock }
+      ]);
+      get().setNotification(`${type.charAt(0).toUpperCase() + type.slice(1)} added`);
+    });
+
+  addBlockQueues.set(pageId, task);
+  try {
+    await task;
+  } finally {
+    if (addBlockQueues.get(pageId) === task) {
+      addBlockQueues.delete(pageId);
+    }
+  }
 };
 
 export const normalizeBlock = (block) => {
@@ -113,53 +203,9 @@ export const normalizeBlock = (block) => {
       dependencyIds: block.content.dependencyIds ?? []
     },
     metadata: {
-      recurrence: "none",
-      customRecurrenceInterval: 1,
       priority: "medium",
       completed: false,
       ...block.metadata
-    }
-  };
-};
-
-export const makeNextRecurringTask = (task, createdAt, get) => {
-  const recurrence = task.metadata.recurrence ?? "none";
-  const deadline = nextRecurringDate(
-    task.metadata.deadline,
-    recurrence,
-    task.metadata.customRecurrenceInterval
-  );
-  if (!deadline) return undefined;
-
-  const state = get();
-  const order =
-    Math.max(
-      0,
-      ...state.blocks
-        .filter((block) => block.pageId === task.pageId)
-        .map((block) => block.order)
-    ) + 1;
-
-  const resetSubtasks = (task.content.subtasks ?? []).map((subtask) => ({
-    ...subtask,
-    completed: false
-  }));
-
-  return {
-    ...task,
-    id: createId("block"),
-    order,
-    content: {
-      ...task.content,
-      subtasks: resetSubtasks
-    },
-    metadata: {
-      ...task.metadata,
-      completed: false,
-      completedAt: undefined,
-      deadline,
-      createdAt,
-      updatedAt: createdAt
     }
   };
 };
@@ -210,10 +256,31 @@ export const resetUndoDebounce = () => {
   _lastUndoTime = 0;
 };
 
-export const replaceWorkspaceData = async (data) => {
-  let pagesToWrite = data.pages ?? [];
-  let blocksToWrite = data.blocks ?? [];
+async function syncTableDiff(table, targetRows) {
+  const rows = targetRows ?? [];
+  const existingRows = await table.toArray();
+  const existingById = new Map(existingRows.map((row) => [row.id, row]));
+  const targetIds = new Set(rows.map((row) => row.id));
 
+  const toDelete = existingRows
+    .filter((row) => !targetIds.has(row.id))
+    .map((row) => row.id);
+  const toPut = rows.filter((row) => {
+    const existing = existingById.get(row.id);
+    if (!existing) return true;
+    if (existing === row) return false;
+    return JSON.stringify(existing) !== JSON.stringify(row);
+  });
+
+  if (toDelete.length > 0) {
+    await table.bulkDelete(toDelete);
+  }
+  if (toPut.length > 0) {
+    await table.bulkPut(toPut);
+  }
+}
+
+export const replaceWorkspaceData = async (data) => {
   await db.transaction(
     "rw",
     db.workspaces,
@@ -221,35 +288,16 @@ export const replaceWorkspaceData = async (data) => {
     db.pages,
     db.blocks,
     async () => {
-      const currentBlocks = await db.blocks.toArray();
-      const snapshotBlockIds = new Set(blocksToWrite.map((b) => b.id));
-
-      const blocksToDelete = currentBlocks
-        .filter(
-          (b) =>
-            !snapshotBlockIds.has(b.id) &&
-            !["recurring_template", "recurring_instance", "completed_repeat", "failed_repeat"].includes(b.type)
-        )
-        .map((b) => b.id);
-
-      if (blocksToDelete.length > 0) {
-        await db.blocks.bulkDelete(blocksToDelete);
-      }
-
-      await db.workspaces.clear();
-      await db.sections.clear();
-      await db.pages.clear();
-      
-      await db.workspaces.bulkAdd(data.workspaces ?? []);
-      await db.sections.bulkAdd(data.sections ?? []);
-      await db.pages.bulkAdd(pagesToWrite);
-      await db.blocks.bulkPut(blocksToWrite);
+      await syncTableDiff(db.workspaces, data.workspaces ?? []);
+      await syncTableDiff(db.sections, data.sections ?? []);
+      await syncTableDiff(db.pages, data.pages ?? []);
+      await syncTableDiff(db.blocks, data.blocks ?? []);
     }
   );
 };
 
 export const parseVirtualTaskId = (taskId) => {
-  if (!taskId.startsWith("virtual_")) return { isVirtual: false };
+  if (!taskId || !taskId.startsWith("virtual_")) return { isVirtual: false };
   const cleaned = taskId.substring("virtual_".length);
   const lastUnderscore = cleaned.lastIndexOf("_");
   if (lastUnderscore === -1) return { isVirtual: false };
@@ -258,58 +306,108 @@ export const parseVirtualTaskId = (taskId) => {
   return { isVirtual: true, templateId, dateStr };
 };
 
-export const upsertRecurringInstance = async (templateId, dateStr, subtasksPatch, get, set) => {
+export const buildRecurringInstanceBlock = (
+  templateId,
+  dateStr,
+  subtasksPatch,
+  existingInstance = null,
+  extraContent = null
+) => {
   const instanceId = `instance_${templateId}_${dateStr}`;
-  let instance = get().blocks.find((b) => b.id === instanceId);
   const updatedAt = nowIso();
-  if (!instance) {
-    instance = {
+  const baseContent = existingInstance
+    ? { ...existingInstance.content }
+    : { templateId, dateStr };
+
+  if (subtasksPatch !== undefined) {
+    baseContent.subtasks = subtasksPatch;
+  }
+  if (extraContent && typeof extraContent === "object") {
+    for (const [key, val] of Object.entries(extraContent)) {
+      if (val === undefined) {
+        delete baseContent[key];
+      } else {
+        baseContent[key] = val;
+      }
+    }
+  }
+
+  if (!existingInstance) {
+    return {
       id: instanceId,
       pageId: "system-recurring-instances",
       type: "recurring_instance",
       order: 0,
-      content: {
-        templateId,
-        dateStr,
-        subtasks: subtasksPatch
-      },
+      content: baseContent,
       metadata: {
         createdAt: updatedAt,
         updatedAt
       }
     };
-  } else {
-    instance = {
-      ...instance,
-      content: {
-        ...instance.content,
-        subtasks: subtasksPatch
-      },
-      metadata: {
-        ...instance.metadata,
-        updatedAt
-      }
-    };
   }
-  await db.blocks.put(instance);
-  await enqueueMutation("block", instance.id, "upsert", instance);
-  
-  set((state) => ({
-    blocks: sortBlocks([
-      ...state.blocks.filter((b) => b.id !== instanceId),
-      instance
-    ])
-  }));
+  return {
+    ...existingInstance,
+    content: baseContent,
+    metadata: {
+      ...existingInstance.metadata,
+      updatedAt
+    }
+  };
 };
 
+export const upsertRecurringInstance = async (templateId, dateStr, subtasksPatch, get, set) => {
+  const instanceId = `instance_${templateId}_${dateStr}`;
+  let instance = null;
+  set((state) => {
+    const existing = state.blocks.find((b) => b.id === instanceId);
+    instance = buildRecurringInstanceBlock(templateId, dateStr, subtasksPatch, existing);
+    return {
+      blocks: sortBlocks([
+        ...state.blocks.filter((b) => b.id !== instanceId),
+        instance
+      ])
+    };
+  });
+  await db.blocks.put(instance);
+  await enqueueMutations([
+    { entity: "block", entityId: instance.id, operation: "upsert", payload: instance }
+  ]);
+};
 
-export const fileToDataUrl = (file) =>
-  new Promise((resolve, reject) => {
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+export const fileToDataUrl = async (file) => {
+  if (!file) throw new Error("Choose an image first.");
+  if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+    throw new Error("Please select a JPG, PNG, WebP, or GIF image.");
+  }
+  if (file.size > MAX_IMAGE_SIZE) {
+    throw new Error("Images must be 10 MB or smaller.");
+  }
+
+  let targetFile = file;
+  if (file.type !== "image/gif" && file.size > 300 * 1024) {
+    try {
+      const { default: imageCompression } = await import("browser-image-compression");
+      targetFile = await imageCompression(file, {
+        maxSizeMB: 0.8,
+        maxWidthOrHeight: 1800,
+        useWebWorker: true,
+        initialQuality: 0.85
+      });
+    } catch {
+      targetFile = file;
+    }
+  }
+
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = reject;
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(targetFile);
   });
+};
 
 export const checkAndEndExpiredRecurringTasks = async (blocks) => {
   const today = todayIso();
@@ -319,15 +417,36 @@ export const checkAndEndExpiredRecurringTasks = async (blocks) => {
   for (const block of blocks) {
     if (block.type === "recurring_template" && !block.deleted) {
       const status = block.metadata?.status || "active";
-      const endDate = block.metadata?.endDate;
-      if (status !== "ended" && endDate && today > endDate) {
+      const existingEndDate = block.metadata?.endDate
+        ? toDateInput(block.metadata.endDate)
+        : null;
+      const pauseDate = getEffectivePauseDate(block.metadata);
+      const isExpired = status !== "ended" && Boolean(existingEndDate) && today > existingEndDate;
+      const needsEndedPauseClamp =
+        status === "ended" &&
+        Boolean(pauseDate) &&
+        (!existingEndDate || pauseDate < existingEndDate);
+
+      if (isExpired || needsEndedPauseClamp) {
+        const nextEndDate = isExpired
+          ? resolveRecurringEndDate(block.metadata, existingEndDate)
+          : pauseDate;
+        const nextMeta = {
+          ...block.metadata,
+          status: "ended",
+          endDate: nextEndDate,
+          updatedAt: nowIso()
+        };
+        delete nextMeta.pausedAt;
+        const finalizedRanges = finalizePausedRangesForEnd(block.metadata?.pausedRanges);
+        if (finalizedRanges) {
+          nextMeta.pausedRanges = finalizedRanges;
+        } else {
+          delete nextMeta.pausedRanges;
+        }
         const updated = {
           ...block,
-          metadata: {
-            ...block.metadata,
-            status: "ended",
-            updatedAt: nowIso()
-          }
+          metadata: nextMeta
         };
         templatesToUpdate.push(updated);
         updatedBlocks.push(updated);
@@ -343,9 +462,14 @@ export const checkAndEndExpiredRecurringTasks = async (blocks) => {
     await db.transaction("rw", db.blocks, async () => {
       await db.blocks.bulkPut(templatesToUpdate);
     });
-    for (const t of templatesToUpdate) {
-      await enqueueMutation("block", t.id, "upsert", t);
-    }
+    await enqueueMutations(
+      templatesToUpdate.map((t) => ({
+        entity: "block",
+        entityId: t.id,
+        operation: "upsert",
+        payload: t
+      }))
+    );
   }
 
   return updatedBlocks;

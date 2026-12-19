@@ -1,17 +1,25 @@
 import { clsx } from "clsx";
 
-export function Checkbox({ checked, onChange, className }) {
+export function Checkbox({ checked, onChange, className, disabled = false }) {
   return (
-    <label className={clsx("group inline-flex cursor-pointer select-none items-center justify-center", className)}>
+    <label
+      className={clsx(
+        "group inline-flex select-none items-center justify-center",
+        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+        className
+      )}
+    >
       <input
         type="checkbox"
         className="peer sr-only"
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
       />
       <div className={clsx(
-        "flex h-6 w-6 items-center justify-center rounded-md border-[3px] border-black bg-white shadow-[2px_2px_0_#111] transition-all duration-150 ease-out group-hover:-translate-x-[1px] group-hover:-translate-y-[1px] group-hover:shadow-[3px_3px_0_#111] peer-active:translate-x-[2px] peer-active:translate-y-[2px] peer-active:shadow-none dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[2px_2px_0_#000] dark:group-hover:shadow-[3px_3px_0_#000]",
-        checked ? "bg-[#2ef2a6] dark:bg-[#0a6b42] dark:border-[#1e232a]" : ""
+        "flex h-6 w-6 items-center justify-center rounded-md border-[3px] border-black shadow-[2px_2px_0_#111] transition-all duration-150 ease-out dark:border-[#1e232a] dark:shadow-[2px_2px_0_#000]",
+        !disabled && "group-hover:-translate-x-[1px] group-hover:-translate-y-[1px] group-hover:shadow-[3px_3px_0_#111] peer-active:translate-x-[2px] peer-active:translate-y-[2px] peer-active:shadow-none dark:group-hover:shadow-[3px_3px_0_#000]",
+        checked ? "bg-[#2ef2a6] dark:bg-[#0a6b42]" : "bg-white dark:bg-[#12151a]"
       )}>
         <svg
           className={clsx(
