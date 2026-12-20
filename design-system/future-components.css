@@ -968,6 +968,14 @@
   min-width: 11.5rem;
 }
 
+.icon-button.st-dropdown-trigger {
+  display: inline-grid;
+  place-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 0;
+}
+
 .st-dropdown-chevron {
   display: inline-flex;
   transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
