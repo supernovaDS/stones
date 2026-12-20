@@ -949,10 +949,30 @@ export function initDesignSystem() {
   const timerToggleBtn = document.getElementById("timer-toggle-btn");
   const timerResetBtn = document.getElementById("timer-reset-btn");
   const timerPresetBtns = Array.from(document.querySelectorAll("[data-timer-preset]"));
+  const timerCustomForm = document.getElementById("timer-custom-form");
+  const timerCustomMin = document.getElementById("timer-custom-min");
+  const timerCustomSec = document.getElementById("timer-custom-sec");
   const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
   let timerTotalSec = 1500;
   let timerRemainingSec = 1500;
   let timerInterval = null;
+
+  const syncCustomInputs = (seconds) => {
+    if (timerCustomMin) timerCustomMin.value = String(Math.floor(seconds / 60));
+    if (timerCustomSec) timerCustomSec.value = String(seconds % 60).padStart(2, "0");
+  };
+
+  const applyTimerDuration = (seconds) => {
+    const safeSec = Math.max(1, Math.min(180 * 60 + 59, Math.floor(seconds)));
+    stopTimer();
+    timerTotalSec = safeSec;
+    timerRemainingSec = safeSec;
+    timerPresetBtns.forEach((b) =>
+      b.setAttribute("aria-pressed", String(Number(b.dataset.timerPreset) === safeSec))
+    );
+    syncCustomInputs(safeSec);
+    renderTimer();
+  };
 
   const renderTimer = () => {
     const mins = Math.floor(timerRemainingSec / 60);
@@ -1004,13 +1024,22 @@ export function initDesignSystem() {
   timerPresetBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const nextSec = Number(btn.dataset.timerPreset) || 1500;
-      stopTimer();
-      timerTotalSec = nextSec;
-      timerRemainingSec = nextSec;
-      timerPresetBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-      renderTimer();
+      applyTimerDuration(nextSec);
     });
   });
+
+  timerCustomForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const mins = Math.max(0, Math.min(180, parseInt(timerCustomMin?.value ?? "0", 10) || 0));
+    const secs = Math.max(0, Math.min(59, parseInt(timerCustomSec?.value ?? "0", 10) || 0));
+    const total = mins * 60 + secs;
+    if (total <= 0) {
+      showToast("Enter at least 1 second", "error");
+      return;
+    }
+    applyTimerDuration(total);
+  });
+
   renderTimer();
 
   // 25. Animated Component #18: Eased Stat Counters

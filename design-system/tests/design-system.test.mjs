@@ -71,8 +71,8 @@ test("design-system tokens match live frontend CSS color & font tokens", () => {
 test("design-system/index.html local assets, internal anchors, and code toggles all resolve", () => {
   const html = readDs("index.html");
 
-  // 1. All relative href/src="./..." point to existing files
-  const localRefRegex = /\b(?:href|src)="\.\/([^"]+)"/g;
+  // 1. All relative href/src="./..." point to existing files (ignoring cache-busting query strings)
+  const localRefRegex = /\b(?:href|src)="\.\/([^"?#]+)(?:[?#][^"]*)?"/g;
   const localRefs = [...html.matchAll(localRefRegex)].map((m) => m[1]);
   assert.ok(localRefs.length >= 6, "Expected local CSS, JS, asset, and token links");
   for (const relPath of localRefs) {
@@ -310,10 +310,16 @@ test("interactive design-system studio works end-to-end in JSDOM", async () => {
     assert.equal(firstRowAfter.dataset.sortItem, "sync");
     assert.equal(firstRowAfter.querySelector(".st-sortable-idx").textContent, "1");
 
-    // Animated Component #17: Focus Timer Ring presets and Start/Pause toggle
+    // Animated Component #17: Focus Timer Ring presets, custom time, and Start/Pause toggle
     const preset1m = doc.querySelector('[data-timer-preset="60"]');
     preset1m.click();
     assert.equal(doc.getElementById("timer-readout").textContent, "01:00");
+    doc.getElementById("timer-custom-min").value = "3";
+    doc.getElementById("timer-custom-sec").value = "15";
+    doc.getElementById("timer-custom-form").dispatchEvent(
+      new dom.window.Event("submit", { bubbles: true, cancelable: true })
+    );
+    assert.equal(doc.getElementById("timer-readout").textContent, "03:15");
     const timerToggle = doc.getElementById("timer-toggle-btn");
     timerToggle.click();
     assert.equal(timerToggle.textContent, "Pause");

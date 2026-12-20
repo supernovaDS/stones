@@ -924,14 +924,11 @@ body.ds-body {
 .ds-cal-cell.is-selected {
   background: #fff6cc;
   color: #111111;
-  outline: 2px solid var(--st-border);
-  outline-offset: 1px;
 }
 
 .dark .ds-cal-cell.is-selected {
   background: #2b1c00;
   color: var(--dark-text);
-  outline-color: #ffdc4a;
 }
 
 .ds-cal-cell.is-past {
