@@ -133,12 +133,12 @@ test("design-system CSS guards [hidden], chip specificity, Tailwind v4 layers, a
   assert.ok(headHtml.includes("stones-ds-theme"));
   assert.ok(headHtml.includes("stones-ds-density"));
 
-  // 5. Principles heading count matches actual rendered principle cards (6 cards)
-  assert.ok(html.includes("Six Stones Design Principles"));
-  const principlesStart = html.indexOf("Six Stones Design Principles");
+  // 5. Principles section renders all 6 principle items
+  assert.ok(html.includes("Design Principles"));
+  const principlesStart = html.indexOf("Design Principles");
   const principlesEnd = html.indexOf("</section>", principlesStart);
   const principlesSlice = html.slice(principlesStart, principlesEnd);
-  const principleCards = [...principlesSlice.matchAll(/<article class="brutal-card"/g)];
+  const principleCards = [...principlesSlice.matchAll(/<article class="ds-principle"/g)];
   assert.equal(principleCards.length, 6);
 
   // 6. Logo asset is compressed (< 100 KB) for fast GitHub Pages paint

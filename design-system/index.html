@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#fff7e8" />
-  <meta name="description" content="Stones Design System — Neo-Brutalist Bento UI tokens, production components, future design choices, and ready-to-adopt component library." />
-  <title>Stones Design System — Neo-Brutalist Bento UI</title>
+  <meta name="theme-color" content="#faf7f2" />
+  <meta name="description" content="Design tokens, UI components, and upcoming interface patterns for Stones." />
+  <title>Stones Design System</title>
   <link rel="icon" type="image/png" href="./assets/stones_logo_2.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,1354 +31,1436 @@
     })();
   </script>
 </head>
-<body class="app-shell">
-  <!-- Live Toast Region -->
+<body class="ds-body">
   <div id="toast-region" class="ds-toast-region" aria-live="polite" aria-atomic="true"></div>
-
-  <!-- Mobile Sidebar Backdrop -->
   <div id="sidebar-backdrop" class="ds-sidebar-backdrop"></div>
 
   <div class="ds-layout">
-    <!-- ═══════════════════════════════════════════════════════════════════
-         SIDEBAR NAVIGATION (Mirrors Stones' Sidebar.jsx)
-         ═══════════════════════════════════════════════════════════════════ -->
-    <aside id="ds-sidebar" class="ds-sidebar" aria-label="Design System navigation">
+    <!-- ── Left Navigation Rail ─────────────────────────────────────────── -->
+    <aside id="ds-sidebar" class="ds-sidebar" aria-label="Documentation navigation">
       <div class="ds-brand-header">
         <div class="ds-logo-frame">
           <img src="./assets/stones_logo_2.png" alt="Stones logo" />
         </div>
-        <div>
-          <h1 class="ds-brand-title brand-word">Stones DS</h1>
-          <p class="ds-brand-sub">Neo-Brutalist Bento · v1.0</p>
+        <div class="ds-brand-copy">
+          <span class="ds-brand-title brand-word">Stones</span>
+          <span class="ds-brand-ver">v1.0</span>
         </div>
-        <button id="sidebar-close-btn" class="icon-button ds-sidebar-close" type="button" aria-label="Close navigation" title="Close">✕</button>
+        <button id="sidebar-close-btn" class="ds-icon-btn ds-sidebar-close" type="button" aria-label="Close navigation">
+          <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
       <div class="ds-sidebar-search">
-        <input id="nav-filter" class="nb-input" type="search" placeholder="Filter sections or components..." aria-label="Filter sections or components" />
+        <div class="ds-search-wrap">
+          <svg class="ds-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="nav-filter" class="ds-search-input" type="search" placeholder="Filter sections..." aria-label="Filter sections or components" />
+        </div>
       </div>
 
       <nav id="ds-nav" aria-label="Sections">
         <div class="ds-nav-group">
           <p class="ds-nav-label">Foundations</p>
           <div class="ds-nav-list">
-            <a class="nav-button active" href="#overview" data-nav="overview">Overview &amp; Principles</a>
-            <a class="nav-button" href="#colors" data-nav="colors">Color System</a>
-            <a class="nav-button" href="#typography" data-nav="typography">Typography</a>
-            <a class="nav-button" href="#elevation" data-nav="elevation">Elevation, Motion &amp; Grid</a>
+            <a class="ds-nav-link active" href="#overview" data-nav="overview">Overview</a>
+            <a class="ds-nav-link" href="#colors" data-nav="colors">Color</a>
+            <a class="ds-nav-link" href="#typography" data-nav="typography">Typography</a>
+            <a class="ds-nav-link" href="#elevation" data-nav="elevation">Elevation &amp; Layout</a>
           </div>
         </div>
 
         <div class="ds-nav-group">
-          <p class="ds-nav-label">Current UI (v1.0)</p>
+          <p class="ds-nav-label">Components</p>
           <div class="ds-nav-list">
-            <a class="nav-button" href="#core-components" data-nav="core-components">Core Primitives</a>
-            <a class="nav-button" href="#domain-patterns" data-nav="domain-patterns">Workspace &amp; Data Patterns</a>
-            <a class="nav-button" href="#overlays" data-nav="overlays">Modals, Menus &amp; Toasts</a>
+            <a class="ds-nav-link" href="#core-components" data-nav="core-components">Core Primitives</a>
+            <a class="ds-nav-link" href="#domain-patterns" data-nav="domain-patterns">App Patterns</a>
+            <a class="ds-nav-link" href="#overlays" data-nav="overlays">Overlays</a>
           </div>
         </div>
 
         <div class="ds-nav-group">
-          <p class="ds-nav-label">Future Evolution (v1.1+)</p>
+          <p class="ds-nav-label">Roadmap</p>
           <div class="ds-nav-list">
-            <a class="nav-button" href="#future-choices" data-nav="future-choices">Future Design Choices</a>
-            <a class="nav-button" href="#future-components" data-nav="future-components">Future Components (10)</a>
-            <a class="nav-button" href="#adoption" data-nav="adoption">Tokens &amp; Adoption</a>
+            <a class="ds-nav-link" href="#future-choices" data-nav="future-choices">Design Direction</a>
+            <a class="ds-nav-link" href="#future-components" data-nav="future-components">Upcoming Components</a>
+            <a class="ds-nav-link" href="#adoption" data-nav="adoption">Setup &amp; Tokens</a>
           </div>
         </div>
       </nav>
 
       <div class="ds-sidebar-footer">
-        <a class="nb-button primary sm" href="https://stones-drab.vercel.app" target="_blank" rel="noopener noreferrer">Open Stones App ↗</a>
-        <a class="nb-button sm" href="https://github.com/supernovaDS/stones" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
+        <a class="ds-ext-link" href="https://stones-drab.vercel.app" target="_blank" rel="noopener noreferrer">
+          <span>Open Stones</span>
+          <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+        </a>
+        <a class="ds-ext-link" href="https://github.com/supernovaDS/stones" target="_blank" rel="noopener noreferrer">
+          <span>GitHub</span>
+          <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+        </a>
       </div>
     </aside>
 
-    <!-- ═══════════════════════════════════════════════════════════════════
-         MAIN CONTENT SHELL
-         ═══════════════════════════════════════════════════════════════════ -->
+    <!-- ── Main Column ──────────────────────────────────────────────────── -->
     <main class="ds-main">
-      <!-- Topbar (Mirrors Stones' Topbar.jsx) -->
       <header class="ds-topbar">
         <div class="ds-topbar-left">
-          <button id="menu-toggle-btn" class="icon-button ds-menu-btn" type="button" aria-label="Open navigation" aria-controls="ds-sidebar" aria-expanded="false" title="Menu">☰</button>
-          <div>
-            <p class="ds-eyebrow">Design System Specification &amp; Studio</p>
-            <h2 id="active-section-heading" class="ds-topbar-title">Overview &amp; Principles</h2>
+          <button id="menu-toggle-btn" class="ds-icon-btn ds-menu-btn" type="button" aria-label="Open navigation" aria-controls="ds-sidebar" aria-expanded="false">
+            <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
+          <div class="ds-breadcrumb">
+            <span class="ds-breadcrumb-root">Design System</span>
+            <span class="ds-breadcrumb-sep" aria-hidden="true">/</span>
+            <h2 id="active-section-heading" class="ds-topbar-title">Overview</h2>
           </div>
         </div>
 
         <div class="ds-topbar-actions">
-          <div class="st-segmented" role="group" aria-label="Density mode">
+          <div class="ds-ctrl-seg" role="group" aria-label="Density mode">
             <button type="button" id="density-comfortable" aria-pressed="true" data-density-btn="comfortable">Comfortable</button>
             <button type="button" id="density-compact" aria-pressed="false" data-density-btn="compact">Compact</button>
           </div>
-          <button id="theme-toggle-btn" class="nb-button sm" type="button" aria-label="Toggle dark mode">☾ Dark Mode</button>
-          <a class="nb-button action sm" href="./tokens.json" download="stones-tokens.json">↓ tokens.json</a>
+          <button id="theme-toggle-btn" class="ds-ctrl-btn" type="button" aria-label="Toggle dark mode">Dark mode</button>
+          <a class="ds-ctrl-btn" href="./tokens.json" download="stones-tokens.json">
+            <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>tokens.json</span>
+          </a>
         </div>
       </header>
 
-      <!-- Filter Empty State (shown when sidebar search matches 0 sections) -->
-      <section id="filter-empty-state" class="st-empty" hidden>
-        <span class="st-empty-icon">⌕</span>
-        <h4>No matching sections or components</h4>
-        <p>Try searching for colors, buttons, modal, heatmap, tabs, chips, or timeblock.</p>
-        <button id="clear-nav-filter-btn" class="nb-button primary sm" type="button">Clear Filter</button>
-      </section>
+      <div class="ds-content">
+        <!-- Empty state for sidebar search -->
+        <section id="filter-empty-state" class="st-empty" hidden>
+          <span class="st-empty-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <h4>No matching sections</h4>
+          <p>Try searching for color, buttons, modal, heatmap, tabs, chips, or time block.</p>
+          <button id="clear-nav-filter-btn" class="nb-button primary sm" type="button">Clear filter</button>
+        </section>
 
-      <!-- ═══════════════════════════════════════════════════════════════
-           1. OVERVIEW & PRINCIPLES
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="overview" class="bento-card hover-static ds-hero" data-section="overview" data-keywords="overview principles philosophy neo brutalist bento intro">
-        <div>
-          <span class="ds-hero-kicker">Stones Design System · v1.0 → v1.1+</span>
-          <h2>Bold, Tactile Neo-Brutalism built for Zero-Latency Work.</h2>
-          <p>
-            Every pixel in Stones is engineered to feel physical and immediate: warm parchment paper in Light Mode,
-            low-glare obsidian in Dark Mode, crisp 3px–5px structural borders, hard zero-blur offset shadows, and mechanical
-            hover/press feedback — paired with a concrete roadmap of future design tokens and components.
-          </p>
-          <div class="ds-hero-actions">
-            <a class="nb-button primary" href="#core-components">Explore v1.0 Primitives</a>
-            <a class="nb-button action" href="#future-components">Preview 10 Future Components</a>
-            <button id="hero-toast-btn" class="nb-button" type="button">Trigger Live Toast</button>
-          </div>
-        </div>
-
-        <div class="ds-hero-preview" aria-label="Interactive Stones preview card">
-          <div class="ds-row" style="justify-content: space-between;">
-            <span class="st-pill priority-high">HIGH</span>
-            <span class="kbd">Ctrl + K</span>
-          </div>
-          <label class="st-checkbox">
-            <input type="checkbox" checked />
-            <span class="st-checkbox-box">
-              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            </span>
-            <span>Ship unified Stones Design System</span>
-          </label>
-          <div class="st-progress-wrap">
-            <div class="st-progress-meta">
-              <span>Checklist progress</span>
-              <span>80%</span>
+        <!-- ── 1. Overview ──────────────────────────────────────────────── -->
+        <section id="overview" class="ds-hero" data-section="overview" data-keywords="overview principles philosophy neo brutalist bento intro">
+          <div>
+            <div class="ds-meta-line">
+              <span class="ds-meta-dot" aria-hidden="true"></span>
+              <span>Stones Design System · v1.0</span>
             </div>
-            <div class="st-progress-track">
-              <div class="st-progress-fill" style="width: 80%;"></div>
+            <h1>Interface tokens and components for Stones.</h1>
+            <p class="ds-hero-copy">
+              A practical reference for the visual language used across Stones: warm paper surfaces in light mode, low-glare dark themes, thick solid borders, and flat offset shadows. Includes live previews of current primitives alongside patterns planned for future releases.
+            </p>
+            <div class="ds-hero-actions">
+              <a class="nb-button primary sm" href="#core-components">Core primitives</a>
+              <a class="nb-button sm" href="#future-components">Upcoming components</a>
+              <button id="hero-toast-btn" class="ds-ctrl-btn" type="button" style="height:2.2rem;">Preview toast</button>
             </div>
-          </div>
-          <div class="ds-row" style="justify-content: space-between;">
-            <span class="st-badge">Synced · Offline Ready</span>
-            <button class="nb-button sm primary" type="button" data-open-modal="demo-modal">Inspect Modal</button>
-          </div>
-        </div>
-      </section>
 
-      <!-- Core Design Principles -->
-      <section class="bento-card hover-static ds-section" data-keywords="principles philosophy guidelines tactile bento">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag">Philosophy</span>
-            <h3>Six Stones Design Principles</h3>
-            <p class="ds-section-desc">Rules every current screen and future component must honor to preserve Stones' unmistakable identity.</p>
-          </div>
-        </div>
-
-        <div class="ds-grid-3">
-          <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill priority-medium">01 · TACTILE</span>
-            <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Hard Zero-Blur Shadows</h4>
-            <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
-              Depth comes exclusively from solid offset shadows (<code>4px 4px 0 #111</code>) and crisp borders — never soft Gaussian blurs or frosted glass.
-            </p>
-          </article>
-
-          <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill priority-low">02 · PHYSICAL</span>
-            <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Mechanical Press Physics</h4>
-            <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
-              Interactive controls lift <code>-2px</code> on hover and depress <code>+2px</code> on click. Static layout containers always opt into <code>.hover-static</code>.
-            </p>
-          </article>
-
-          <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill priority-high">03 · RESTRAINED COLOR</span>
-            <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Warm Cream / Obsidian Polarity</h4>
-            <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
-              High-saturation accents (<code>#ffdc4a</code>, <code>#2ef2a6</code>, <code>#ff5a5f</code>) stay bright on cream in Light Mode and step down into muted deep tints in Dark Mode.
-            </p>
-          </article>
-
-          <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill info">04 · SCANNABLE</span>
-            <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Geometric + Neutral Type Pairing</h4>
-            <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
-              <strong>Space Grotesk</strong> anchors headings and brand landmarks while <strong>Inter</strong> carries crisp dense lists, forms, and long-form notes.
-            </p>
-          </article>
-
-          <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill lavender">05 · RESPONSIVE</span>
-            <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Graceful Mobile Scaling</h4>
-            <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
-              Below <code>640px</code>, heavy borders scale down to <code>2px</code>, shadows tighten to <code>2px–3px</code>, and toolbars become scrollable single rows.
-            </p>
-          </article>
-
-          <article class="brutal-card" style="padding: 1rem;">
-            <span class="st-pill pink">06 · ZERO-FLASH</span>
-            <h4 style="margin: 0.65rem 0 0.35rem; font-size: 1.05rem;">Instant Theme Polarity</h4>
-            <p style="margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--st-ink-secondary); line-height: 1.55;">
-              Theme switches temporarily attach <code>.disable-transitions</code> for <code>50ms</code> so light ↔ dark snaps instantaneously without sluggish color fades.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <!-- ═══════════════════════════════════════════════════════════════
-           2. COLOR SYSTEM
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="colors" class="bento-card hover-static ds-section" data-section="colors" data-keywords="colors palette hex swatches dark mode light mode accents heatmap metric">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag">Foundations</span>
-            <h3>Color System</h3>
-            <p class="ds-section-desc">Every color extracted from Stones' live CSS &amp; JSX. Click any swatch to copy its hex value instantly.</p>
-          </div>
-        </div>
-
-        <h4 class="ds-subheading">Light Mode Surfaces &amp; Ink</h4>
-        <div class="ds-grid-4">
-          <button type="button" class="ds-swatch-card" data-copy="#fff7e8">
-            <div class="ds-swatch-chip" style="background:#fff7e8;"><span class="ds-swatch-hex-badge">#fff7e8</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Canvas Parchment</p><p class="ds-swatch-token">--st-bg-canvas</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#fffdf6">
-            <div class="ds-swatch-chip" style="background:#fffdf6;"><span class="ds-swatch-hex-badge">#fffdf6</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Card Surface</p><p class="ds-swatch-token">--st-surface</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#ffffff">
-            <div class="ds-swatch-chip" style="background:#ffffff;"><span class="ds-swatch-hex-badge">#ffffff</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Control Raised</p><p class="ds-swatch-token">--st-surface-raised</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#fff7d1">
-            <div class="ds-swatch-chip" style="background:#fff7d1;"><span class="ds-swatch-hex-badge">#fff7d1</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Input Focus Tint</p><p class="ds-swatch-token">--st-surface-focus</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#f7f2e8">
-            <div class="ds-swatch-chip" style="background:#f7f2e8;"><span class="ds-swatch-hex-badge">#f7f2e8</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Muted Well</p><p class="ds-swatch-token">--st-surface-muted</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#e2dfd7">
-            <div class="ds-swatch-chip" style="background:#e2dfd7;"><span class="ds-swatch-hex-badge">#e2dfd7</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Completed Surface</p><p class="ds-swatch-token">--st-surface-completed</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#15120f">
-            <div class="ds-swatch-chip" style="background:#15120f;"><span class="ds-swatch-hex-badge">#15120f</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Primary Ink</p><p class="ds-swatch-token">--st-ink</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#111111">
-            <div class="ds-swatch-chip" style="background:#111111;"><span class="ds-swatch-hex-badge">#111111</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Border &amp; Shadow Ink</p><p class="ds-swatch-token">--st-border</p></div>
-          </button>
-        </div>
-
-        <h4 class="ds-subheading">Dark Mode Surfaces &amp; Ink (<code>base.css</code>)</h4>
-        <div class="ds-grid-4">
-          <button type="button" class="ds-swatch-card" data-copy="#08090b">
-            <div class="ds-swatch-chip" style="background:#08090b;"><span class="ds-swatch-hex-badge">#08090b</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Obsidian Canvas</p><p class="ds-swatch-token">.dark .app-shell</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#0c0e11">
-            <div class="ds-swatch-chip" style="background:#0c0e11;"><span class="ds-swatch-hex-badge">#0c0e11</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Dark Surface</p><p class="ds-swatch-token">--dark-surface</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#12151a">
-            <div class="ds-swatch-chip" style="background:#12151a;"><span class="ds-swatch-hex-badge">#12151a</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Dark Raised</p><p class="ds-swatch-token">--dark-surface-raised</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#181c22">
-            <div class="ds-swatch-chip" style="background:#181c22;"><span class="ds-swatch-hex-badge">#181c22</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Dark Overlay</p><p class="ds-swatch-token">--dark-surface-overlay</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#1a1f26">
-            <div class="ds-swatch-chip" style="background:#1a1f26;"><span class="ds-swatch-hex-badge">#1a1f26</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Dark Highlight</p><p class="ds-swatch-token">--dark-highlight</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#1e232a">
-            <div class="ds-swatch-chip" style="background:#1e232a;"><span class="ds-swatch-hex-badge">#1e232a</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Dark Border</p><p class="ds-swatch-token">--dark-border</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#c8c3ba">
-            <div class="ds-swatch-chip" style="background:#c8c3ba;"><span class="ds-swatch-hex-badge">#c8c3ba</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Dark Primary Ink</p><p class="ds-swatch-token">--dark-text</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#7a7670">
-            <div class="ds-swatch-chip" style="background:#7a7670;"><span class="ds-swatch-hex-badge">#7a7670</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Dark Muted Ink</p><p class="ds-swatch-token">--dark-text-muted</p></div>
-          </button>
-        </div>
-
-        <h4 class="ds-subheading">Brand &amp; Semantic Accents (Light / Dark Pairs)</h4>
-        <div class="ds-grid-4">
-          <button type="button" class="ds-swatch-card" data-copy="#ffdc4a">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ffdc4a 65%,#7a6200 65%);"><span class="ds-swatch-hex-badge">#ffdc4a / #7a6200</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Solar Yellow (Primary)</p><p class="ds-swatch-token">CTA · Brand · Active Nav · Today</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#2ef2a6">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#2ef2a6 65%,#0a6b42 65%);"><span class="ds-swatch-hex-badge">#2ef2a6 / #0a6b42</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Electric Mint (Action)</p><p class="ds-swatch-token">Confirm · Checkbox · Low Priority</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#ff5a5f">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ff5a5f 65%,#5c1a1d 65%);"><span class="ds-swatch-hex-badge">#ff5a5f / #5c1a1d</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Coral Red (Danger)</p><p class="ds-swatch-token">Delete · High Priority · Failed</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#ffb84d">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ffb84d 65%,#5c4000 65%);"><span class="ds-swatch-hex-badge">#ffb84d / #5c4000</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Amber Gold (Warning)</p><p class="ds-swatch-token">Medium Priority · Heading · Paused</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#21caff">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#21caff 65%,#002535 65%);"><span class="ds-swatch-hex-badge">#21caff / #002535</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Sky Cyan (Info)</p><p class="ds-swatch-token">Task Icon · Clipboard · Dark FAB</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#c4a8ff">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#c4a8ff 65%,#1a1040 65%);"><span class="ds-swatch-hex-badge">#c4a8ff / #1a1040</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Soft Lavender</p><p class="ds-swatch-token">Code Block Icon</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#ff5ec4">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ff5ec4 65%,#3d0030 65%);"><span class="ds-swatch-hex-badge">#ff5ec4 / #3d0030</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Neon Pink</p><p class="ds-swatch-token">Link Block Icon</p></div>
-          </button>
-          <button type="button" class="ds-swatch-card" data-copy="#3b82f6">
-            <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#3b82f6 65%,#60a5fa 65%);"><span class="ds-swatch-hex-badge">#3b82f6 / #60a5fa</span></div>
-            <div class="ds-swatch-info"><p class="ds-swatch-name">Editor Hyperlink</p><p class="ds-swatch-token">.rte-editor a</p></div>
-          </button>
-        </div>
-
-        <h4 class="ds-subheading">Insights Activity Heatmap Scale (Levels 0 – 4+, adapts to active theme)</h4>
-        <div class="ds-row">
-          <button type="button" class="nb-button sm ds-heat-btn l0" data-copy-light="#f4efe4" data-copy-dark="#0d1017">L0 · 0 done</button>
-          <button type="button" class="nb-button sm ds-heat-btn l1" data-copy-light="#95d5b2" data-copy-dark="#0e482b">L1 · 1 done</button>
-          <button type="button" class="nb-button sm ds-heat-btn l2" data-copy-light="#40c077" data-copy-dark="#136b3f">L2 · 2 done</button>
-          <button type="button" class="nb-button sm ds-heat-btn l3" data-copy-light="#2d6a4f" data-copy-dark="#1cb268">L3 · 3 done</button>
-          <button type="button" class="nb-button sm ds-heat-btn l4" data-copy-light="#081c15" data-copy-dark="#2ef2a6">L4+ · 4+ done</button>
-        </div>
-      </section>
-
-      <!-- ═══════════════════════════════════════════════════════════════
-           3. TYPOGRAPHY
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="typography" class="bento-card hover-static ds-section" data-section="typography" data-keywords="typography fonts space grotesk inter monospace scale headings">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag">Foundations</span>
-            <h3>Typography</h3>
-            <p class="ds-section-desc">Two crisp typefaces plus system monospace: <strong>Space Grotesk</strong> for display authority, <strong>Inter</strong> for high-speed UI legibility.</p>
-          </div>
-        </div>
-
-        <div class="ds-grid-2">
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
+            <div class="ds-quick-stats">
               <div>
-                <h4 class="ds-specimen-title">Space Grotesk — Display &amp; Landmarks</h4>
-                <p class="ds-specimen-sub">h1–h6, .brand-word, .hero-title, Title blocks</p>
+                <p class="ds-stat-label">Typefaces</p>
+                <p class="ds-stat-value">Space Grotesk, Inter</p>
               </div>
-              <span class="kbd">700–950</span>
-            </div>
-            <div class="ds-specimen-body">
-              <div style="font-family:var(--st-font-display); font-size:clamp(2rem,3.5vw,3rem); font-weight:900; line-height:0.95;">Hero Display</div>
-              <div style="font-family:var(--st-font-display); font-size:1.75rem; font-weight:900; line-height:1.1;">Page Title / Topbar H2</div>
-              <div style="font-family:var(--st-font-display); font-size:1.25rem; font-weight:900;">Section Heading / Modal H3</div>
+              <div>
+                <p class="ds-stat-label">Themes</p>
+                <p class="ds-stat-value">Light &amp; Dark</p>
+              </div>
+              <div>
+                <p class="ds-stat-label">Format</p>
+                <p class="ds-stat-value">CSS Variables + JSON</p>
+              </div>
             </div>
           </div>
 
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Inter &amp; Monospace — UI, Notes &amp; Code</h4>
-                <p class="ds-specimen-sub">Buttons (800), Labels (900 uppercase), Body (600–700), Code/KBD (mono)</p>
-              </div>
-              <span class="kbd">400–900</span>
+          <div class="ds-hero-stage" aria-label="Live component preview">
+            <div class="ds-hero-stage-label">
+              <span>Live preview</span>
+              <span>Stones card</span>
             </div>
-            <div class="ds-specimen-body">
-              <p style="margin:0; font-size:0.75rem; font-weight:900; text-transform:uppercase; letter-spacing:0.06em; color:var(--st-ink-muted);">OVERLINE / SECTION METADATA (12px · 900 · UPPERCASE)</p>
-              <p style="margin:0; font-size:0.95rem; font-weight:600; line-height:1.6;">
-                Body &amp; Note copy runs in Inter with generous 1.6 line height so meeting notes, checklists, and task descriptions stay effortlessly scannable.
-              </p>
-              <div class="ds-row">
+            <div class="bento-card hover-static ds-hero-card">
+              <div class="ds-row" style="justify-content:space-between;">
+                <span class="st-pill priority-high">HIGH</span>
                 <span class="kbd">Ctrl + K</span>
-                <span class="kbd">Ctrl + Z</span>
-                <span class="kbd">←↑↓→</span>
-                <span class="kbd">T</span>
-                <span class="kbd">N</span>
+              </div>
+              <label class="st-checkbox">
+                <input type="checkbox" checked />
+                <span class="st-checkbox-box">
+                  <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </span>
+                <span>Review dark-mode token contrast</span>
+              </label>
+              <div class="st-progress-wrap">
+                <div class="st-progress-meta">
+                  <span>Checklist</span>
+                  <span>80%</span>
+                </div>
+                <div class="st-progress-track">
+                  <div class="st-progress-fill" style="width:80%;"></div>
+                </div>
+              </div>
+              <div class="ds-row" style="justify-content:space-between;">
+                <span class="st-badge">Synced</span>
+                <button class="nb-button sm primary" type="button" data-open-modal="demo-modal">Open dialog</button>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- ═══════════════════════════════════════════════════════════════
-           4. ELEVATION, BORDERS, MOTION & BREAKPOINTS
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="elevation" class="bento-card hover-static ds-section" data-section="elevation" data-keywords="elevation shadows borders radius motion hover static breakpoints responsive">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag">Foundations</span>
-            <h3>Elevation, Borders, Motion &amp; Responsive Breakpoints</h3>
-            <p class="ds-section-desc">Hierarchy is expressed through border weight + hard offset distance rather than blur.</p>
+        <!-- Principles -->
+        <section class="ds-section" style="margin-top:0; padding-top:2.75rem;" data-keywords="principles philosophy guidelines tactile bento">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Foundations</span>
+            <h2>Design Principles</h2>
+            <p class="ds-section-desc">Six guidelines that keep new screens and components aligned with the rest of the app.</p>
           </div>
-        </div>
 
-        <h4 class="ds-subheading">Shadow &amp; Border Elevation Ladder</h4>
-        <div class="ds-grid-4">
-          <div style="padding:1rem; border:2px solid var(--st-border); border-radius:6px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-xs);">
-            <strong>XS · Micro</strong>
-            <p style="margin:0.35rem 0 0; font-size:0.76rem; color:var(--st-ink-muted);">2px border · 2px offset<br/>Checkbox, KBD, Day Pills</p>
-          </div>
-          <div style="padding:1rem; border:3px solid var(--st-border); border-radius:7px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-sm);">
-            <strong>SM · Controls</strong>
-            <p style="margin:0.35rem 0 0; font-size:0.76rem; color:var(--st-ink-muted);">3px border · 4px (3px dark)<br/>Buttons, Inputs, Context Menu</p>
-          </div>
-          <div style="padding:1rem; border:4px solid var(--st-border); border-radius:8px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-md);">
-            <strong>MD · Bento Cards</strong>
-            <p style="margin:0.35rem 0 0; font-size:0.76rem; color:var(--st-ink-muted);">4px border · 7px (4px dark)<br/>Topbar, Bento &amp; Brutal Cards</p>
-          </div>
-          <div style="padding:1rem; border:5px solid var(--st-border); border-radius:10px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-xl);">
-            <strong>XL · Modals</strong>
-            <p style="margin:0.35rem 0 0; font-size:0.76rem; color:var(--st-ink-muted);">5px border · 13px (8px dark)<br/>Dialogs &amp; Command Palette</p>
-          </div>
-        </div>
+          <div class="ds-principles-grid">
+            <article class="ds-principle">
+              <span class="ds-principle-num">01</span>
+              <h3>Flat offset shadows</h3>
+              <p>Depth comes from solid borders and hard offsets (<code>4px 4px 0 #111</code>), not soft drop shadows or blurred glass.</p>
+            </article>
 
-        <h4 class="ds-subheading">Interactive Motion Rules</h4>
-        <div class="ds-grid-2">
-          <div class="brutal-card" style="padding:1rem;">
-            <strong>.brutal-card (Hover me!)</strong>
-            <p style="margin:0.35rem 0 0; font-size:0.84rem; color:var(--st-ink-secondary); font-weight:600;">
-              Lifts <code>translate(-2px, -2px)</code> and expands shadow to <code>10px 10px 0</code> in <code>150ms</code>. Ideal for clickable summary tiles.
-            </p>
-          </div>
-          <div class="bento-card hover-static" style="padding:1rem;">
-            <strong>.bento-card.hover-static (Stable Container)</strong>
-            <p style="margin:0.35rem 0 0; font-size:0.84rem; color:var(--st-ink-secondary); font-weight:600;">
-              Suppresses hover transform so calendars, heatmaps, and workspace shells never jitter while users click inner controls.
-            </p>
-          </div>
-        </div>
+            <article class="ds-principle">
+              <span class="ds-principle-num">02</span>
+              <h3>Direct press feedback</h3>
+              <p>Interactive buttons lift <code>-2px</code> on hover and press down <code>+2px</code> on click. Static layout containers add <code>.hover-static</code>.</p>
+            </article>
 
-        <h4 class="ds-subheading">Responsive Breakpoints (<code>utilities.css</code>)</h4>
-        <div class="ds-table-wrap">
-          <table class="ds-table">
-            <thead>
-              <tr>
-                <th>Breakpoint</th>
-                <th>Device Class</th>
-                <th>Layout &amp; Component Adaptation</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>≤ 1440px</code></td><td>Laptop</td><td>Topbar action labels hide (except Sync label); buttons shrink to <code>2.35rem</code> square icons.</td></tr>
-              <tr><td><code>≤ 1024px</code></td><td>Tablet</td><td>Layout collapses to 1 column; Sidebar becomes fixed off-canvas drawer (<code>min(320px, 85vw)</code>) + backdrop.</td></tr>
-              <tr><td><code>≤ 768px</code></td><td>Large Phone</td><td>12-column <code>.bento-grid</code> becomes 1 column; <code>TaskDetailPanel</code> expands to <code>100%</code> width.</td></tr>
-              <tr><td><code>≤ 640px</code></td><td>Phone</td><td>Borders step down to <code>2px</code>, shadows to <code>2–3px</code>; task/image/RTE toolbars scroll horizontally; TaskList cards reflow to 2-row grid.</td></tr>
-              <tr><td><code>≤ 400px</code></td><td>Compact Phone</td><td>Outer padding tightens to <code>0.35rem</code>; icon buttons compress to <code>2rem</code>.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+            <article class="ds-principle">
+              <span class="ds-principle-num">03</span>
+              <h3>Theme-aware accents</h3>
+              <p>Bright accents (<code>#ffdc4a</code>, <code>#2ef2a6</code>, <code>#ff5a5f</code>) sit on light parchment and step down to deeper tones in dark mode.</p>
+            </article>
 
-      <!-- ═══════════════════════════════════════════════════════════════
-           5. CURRENT UI (v1.0) — CORE PRIMITIVES
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="core-components" class="bento-card hover-static ds-section" data-section="core-components" data-keywords="buttons inputs select checkbox segmented weekday nav badge sync indicator v1 core">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag mint">Production v1.0</span>
-            <h3>Core UI Primitives</h3>
-            <p class="ds-section-desc">Live, interactive replicas of every primitive currently shipped in Stones. Toggle code snippets to copy markup.</p>
+            <article class="ds-principle">
+              <span class="ds-principle-num">04</span>
+              <h3>Two clear typefaces</h3>
+              <p>Space Grotesk handles page titles and headings. Inter carries dense task lists, inputs, and long-form notes.</p>
+            </article>
+
+            <article class="ds-principle">
+              <span class="ds-principle-num">05</span>
+              <h3>Scaled for small screens</h3>
+              <p>Below <code>640px</code>, borders step down to <code>2px</code>, shadows tighten to <code>2–3px</code>, and toolbars scroll on one row.</p>
+            </article>
+
+            <article class="ds-principle">
+              <span class="ds-principle-num">06</span>
+              <h3>Instant theme switch</h3>
+              <p>Toggling light and dark mode adds <code>.disable-transitions</code> for <code>50ms</code> so surfaces switch without mid-fade lag.</p>
+            </article>
           </div>
-        </div>
+        </section>
 
-        <div class="ds-grid-2">
-          <!-- Buttons Specimen -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Buttons &amp; Floating Actions</h4>
-                <p class="ds-specimen-sub">.nb-button, .icon-button, .rich-button, FABs</p>
+        <!-- ── 2. Color ─────────────────────────────────────────────────── -->
+        <section id="colors" class="ds-section" data-section="colors" data-keywords="colors palette hex swatches dark mode light mode accents heatmap metric">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Foundations</span>
+            <h2>Color</h2>
+            <p class="ds-section-desc">Color values extracted from Stones' stylesheets. Click any swatch to copy its hex value.</p>
+          </div>
+
+          <h3 class="ds-subheading">Light Surfaces &amp; Ink</h3>
+          <div class="ds-grid-4">
+            <button type="button" class="ds-swatch-card" data-copy="#fff7e8">
+              <div class="ds-swatch-chip" style="background:#fff7e8;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Canvas</p><span class="ds-swatch-hex">#fff7e8</span></div>
+                <p class="ds-swatch-token">--st-bg-canvas</p>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-buttons">&lt;/&gt; Code</button>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#fffdf6">
+              <div class="ds-swatch-chip" style="background:#fffdf6;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Card Surface</p><span class="ds-swatch-hex">#fffdf6</span></div>
+                <p class="ds-swatch-token">--st-surface</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#ffffff">
+              <div class="ds-swatch-chip" style="background:#ffffff;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Control Raised</p><span class="ds-swatch-hex">#ffffff</span></div>
+                <p class="ds-swatch-token">--st-surface-raised</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#fff7d1">
+              <div class="ds-swatch-chip" style="background:#fff7d1;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Focus Tint</p><span class="ds-swatch-hex">#fff7d1</span></div>
+                <p class="ds-swatch-token">--st-surface-focus</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#f7f2e8">
+              <div class="ds-swatch-chip" style="background:#f7f2e8;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Muted Well</p><span class="ds-swatch-hex">#f7f2e8</span></div>
+                <p class="ds-swatch-token">--st-surface-muted</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#e2dfd7">
+              <div class="ds-swatch-chip" style="background:#e2dfd7;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Completed</p><span class="ds-swatch-hex">#e2dfd7</span></div>
+                <p class="ds-swatch-token">--st-surface-completed</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#15120f">
+              <div class="ds-swatch-chip" style="background:#15120f;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Primary Ink</p><span class="ds-swatch-hex">#15120f</span></div>
+                <p class="ds-swatch-token">--st-ink</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#111111">
+              <div class="ds-swatch-chip" style="background:#111111;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Border &amp; Shadow</p><span class="ds-swatch-hex">#111111</span></div>
+                <p class="ds-swatch-token">--st-border</p>
+              </div>
+            </button>
+          </div>
+
+          <h3 class="ds-subheading">Dark Surfaces &amp; Ink</h3>
+          <div class="ds-grid-4">
+            <button type="button" class="ds-swatch-card" data-copy="#08090b">
+              <div class="ds-swatch-chip" style="background:#08090b;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Canvas</p><span class="ds-swatch-hex">#08090b</span></div>
+                <p class="ds-swatch-token">.dark .app-shell</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#0c0e11">
+              <div class="ds-swatch-chip" style="background:#0c0e11;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Surface</p><span class="ds-swatch-hex">#0c0e11</span></div>
+                <p class="ds-swatch-token">--dark-surface</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#12151a">
+              <div class="ds-swatch-chip" style="background:#12151a;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Raised</p><span class="ds-swatch-hex">#12151a</span></div>
+                <p class="ds-swatch-token">--dark-surface-raised</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#181c22">
+              <div class="ds-swatch-chip" style="background:#181c22;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Overlay</p><span class="ds-swatch-hex">#181c22</span></div>
+                <p class="ds-swatch-token">--dark-surface-overlay</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#1a1f26">
+              <div class="ds-swatch-chip" style="background:#1a1f26;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Highlight</p><span class="ds-swatch-hex">#1a1f26</span></div>
+                <p class="ds-swatch-token">--dark-highlight</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#1e232a">
+              <div class="ds-swatch-chip" style="background:#1e232a;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Border</p><span class="ds-swatch-hex">#1e232a</span></div>
+                <p class="ds-swatch-token">--dark-border</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#c8c3ba">
+              <div class="ds-swatch-chip" style="background:#c8c3ba;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Text</p><span class="ds-swatch-hex">#c8c3ba</span></div>
+                <p class="ds-swatch-token">--dark-text</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#7a7670">
+              <div class="ds-swatch-chip" style="background:#7a7670;"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Dark Muted</p><span class="ds-swatch-hex">#7a7670</span></div>
+                <p class="ds-swatch-token">--dark-text-muted</p>
+              </div>
+            </button>
+          </div>
+
+          <h3 class="ds-subheading">Accents (Light / Dark)</h3>
+          <div class="ds-grid-4">
+            <button type="button" class="ds-swatch-card" data-copy="#ffdc4a">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ffdc4a 65%,#7a6200 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Yellow (Primary)</p><span class="ds-swatch-hex">#ffdc4a</span></div>
+                <p class="ds-swatch-token">Dark #7a6200 · CTA, active nav, today</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#2ef2a6">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#2ef2a6 65%,#0a6b42 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Mint (Action)</p><span class="ds-swatch-hex">#2ef2a6</span></div>
+                <p class="ds-swatch-token">Dark #0a6b42 · Confirm, checkbox, low</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#ff5a5f">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ff5a5f 65%,#5c1a1d 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Coral (Danger)</p><span class="ds-swatch-hex">#ff5a5f</span></div>
+                <p class="ds-swatch-token">Dark #5c1a1d · Delete, high, failed</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#ffb84d">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ffb84d 65%,#5c4000 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Amber (Warning)</p><span class="ds-swatch-hex">#ffb84d</span></div>
+                <p class="ds-swatch-token">Dark #5c4000 · Medium priority, paused</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#21caff">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#21caff 65%,#002535 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Cyan (Info)</p><span class="ds-swatch-hex">#21caff</span></div>
+                <p class="ds-swatch-token">Dark #002535 · Task icon, clipboard</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#c4a8ff">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#c4a8ff 65%,#1a1040 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Lavender</p><span class="ds-swatch-hex">#c4a8ff</span></div>
+                <p class="ds-swatch-token">Dark #1a1040 · Code block accent</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#ff5ec4">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#ff5ec4 65%,#3d0030 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Pink</p><span class="ds-swatch-hex">#ff5ec4</span></div>
+                <p class="ds-swatch-token">Dark #3d0030 · Link block accent</p>
+              </div>
+            </button>
+            <button type="button" class="ds-swatch-card" data-copy="#3b82f6">
+              <div class="ds-swatch-chip" style="background:linear-gradient(90deg,#3b82f6 65%,#60a5fa 65%);"></div>
+              <div class="ds-swatch-info">
+                <div class="ds-swatch-top"><p class="ds-swatch-name">Link Blue</p><span class="ds-swatch-hex">#3b82f6</span></div>
+                <p class="ds-swatch-token">Dark #60a5fa · .rte-editor a</p>
+              </div>
+            </button>
+          </div>
+
+          <h3 class="ds-subheading">Heatmap Scale (copies active theme value)</h3>
+          <div class="ds-row">
+            <button type="button" class="ds-heat-btn l0" data-copy-light="#f4efe4" data-copy-dark="#0d1017">L0 · 0</button>
+            <button type="button" class="ds-heat-btn l1" data-copy-light="#95d5b2" data-copy-dark="#0e482b">L1 · 1</button>
+            <button type="button" class="ds-heat-btn l2" data-copy-light="#40c077" data-copy-dark="#136b3f">L2 · 2</button>
+            <button type="button" class="ds-heat-btn l3" data-copy-light="#2d6a4f" data-copy-dark="#1cb268">L3 · 3</button>
+            <button type="button" class="ds-heat-btn l4" data-copy-light="#081c15" data-copy-dark="#2ef2a6">L4 · 4+</button>
+          </div>
+        </section>
+
+        <!-- ── 3. Typography ────────────────────────────────────────────── -->
+        <section id="typography" class="ds-section" data-section="typography" data-keywords="typography fonts space grotesk inter monospace scale headings">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Foundations</span>
+            <h2>Typography</h2>
+            <p class="ds-section-desc">Space Grotesk is used for headings and page titles. Inter is used for controls, lists, and notes, with system monospace for code blocks and shortcuts.</p>
+          </div>
+
+          <div class="ds-grid-2">
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Space Grotesk</h3>
+                  <p class="ds-specimen-sub">h1–h6, .brand-word, .hero-title, Title blocks</p>
+                </div>
+                <span class="kbd">700–900</span>
+              </div>
+              <div class="ds-specimen-body is-plain">
+                <div style="font-family:var(--st-font-display); font-size:clamp(1.85rem,3vw,2.6rem); font-weight:900; line-height:1;">Page Hero Heading</div>
+                <div style="font-family:var(--st-font-display); font-size:1.55rem; font-weight:800; line-height:1.15;">Workspace Title / H2</div>
+                <div style="font-family:var(--st-font-display); font-size:1.15rem; font-weight:700;">Section / Modal Heading</div>
+              </div>
             </div>
-            <div class="ds-specimen-body">
-              <div class="ds-row">
-                <button class="nb-button" type="button">Default</button>
-                <button class="nb-button primary" type="button">Primary</button>
-                <button class="nb-button action" type="button">Action</button>
-                <button class="nb-button danger" type="button">Danger</button>
-                <button class="nb-button" type="button" disabled>Disabled</button>
+
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Inter &amp; Monospace</h3>
+                  <p class="ds-specimen-sub">Buttons (800), labels (700–900), body (400–600), shortcuts</p>
+                </div>
+                <span class="kbd">400–900</span>
               </div>
-              <div class="ds-row">
-                <button class="icon-button" type="button" title="Edit">✎</button>
-                <button class="icon-button" type="button" title="Settings">⚙</button>
-                <button class="icon-button danger" type="button" title="Delete">🗑</button>
-                <span class="rte-sep"></span>
-                <button class="rich-button rich-button--active" type="button" title="Bold"><strong>B</strong></button>
-                <button class="rich-button" type="button" title="Underline" style="text-decoration:underline;">U</button>
-                <button class="rich-button" type="button" title="List">•</button>
-                <span class="rte-sep"></span>
-                <button class="st-fab" type="button" title="Add block">+</button>
-                <button class="st-fab scroll-fab" type="button" title="Scroll to top">↑</button>
+              <div class="ds-specimen-body is-plain">
+                <p style="margin:0; font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--st-ink-muted);">Section Label · 12px</p>
+                <p style="margin:0; font-size:0.92rem; font-weight:500; line-height:1.6;">
+                  Body text and note blocks use Inter at 1.6 line height so longer paragraphs, checklists, and task descriptions stay easy to scan.
+                </p>
+                <div class="ds-row">
+                  <span class="kbd">Ctrl + K</span>
+                  <span class="kbd">Ctrl + Z</span>
+                  <span class="kbd">Esc</span>
+                  <span class="kbd">Shift + Scroll</span>
+                </div>
               </div>
             </div>
-            <pre id="code-buttons" class="ds-code-drawer" hidden>&lt;button class="nb-button primary"&gt;Primary&lt;/button&gt;
+          </div>
+        </section>
+
+        <!-- ── 4. Elevation & Layout ────────────────────────────────────── -->
+        <section id="elevation" class="ds-section" data-section="elevation" data-keywords="elevation shadows borders radius motion hover static breakpoints responsive">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Foundations</span>
+            <h2>Elevation, Motion &amp; Breakpoints</h2>
+            <p class="ds-section-desc">Hierarchy comes from border thickness and offset shadow size rather than blur radius.</p>
+          </div>
+
+          <h3 class="ds-subheading">Elevation Steps</h3>
+          <div class="ds-stage-panel">
+            <div class="ds-grid-4">
+              <div style="padding:0.95rem; border:2px solid var(--st-border); border-radius:6px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-xs);">
+                <strong style="font-size:0.86rem;">XS</strong>
+                <p style="margin:0.3rem 0 0; font-size:0.75rem; color:var(--st-ink-muted);">2px border · 2px offset<br/>Checkbox, kbd, pills</p>
+              </div>
+              <div style="padding:0.95rem; border:3px solid var(--st-border); border-radius:7px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-sm);">
+                <strong style="font-size:0.86rem;">SM</strong>
+                <p style="margin:0.3rem 0 0; font-size:0.75rem; color:var(--st-ink-muted);">3px border · 4px (3px dark)<br/>Buttons, inputs, menus</p>
+              </div>
+              <div style="padding:0.95rem; border:4px solid var(--st-border); border-radius:8px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-md);">
+                <strong style="font-size:0.86rem;">MD</strong>
+                <p style="margin:0.3rem 0 0; font-size:0.75rem; color:var(--st-ink-muted);">4px border · 7px (4px dark)<br/>Topbar, cards, panels</p>
+              </div>
+              <div style="padding:0.95rem; border:5px solid var(--st-border); border-radius:10px; background:var(--st-surface-raised); box-shadow:var(--st-shadow-xl);">
+                <strong style="font-size:0.86rem;">XL</strong>
+                <p style="margin:0.3rem 0 0; font-size:0.75rem; color:var(--st-ink-muted);">5px border · 13px (8px dark)<br/>Modals, command palette</p>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="ds-subheading">Hover Motion</h3>
+          <div class="ds-stage-panel">
+            <div class="ds-grid-2">
+              <div class="brutal-card" style="padding:1rem;">
+                <strong style="font-size:0.88rem;">.brutal-card</strong>
+                <p class="ds-note-body" style="margin-top:0.35rem;">
+                  Moves <code>translate(-2px, -2px)</code> and expands shadow to <code>10px</code> on hover. Used for clickable tiles.
+                </p>
+              </div>
+              <div class="bento-card hover-static" style="padding:1rem;">
+                <strong style="font-size:0.88rem;">.bento-card.hover-static</strong>
+                <p class="ds-note-body" style="margin-top:0.35rem;">
+                  Disables hover lift so calendars, heatmaps, and workspace containers stay still while interacting with inner controls.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="ds-subheading">Responsive Breakpoints</h3>
+          <div class="ds-table-wrap">
+            <table class="ds-table">
+              <thead>
+                <tr>
+                  <th>Width</th>
+                  <th>Target</th>
+                  <th>Behavior (<code>utilities.css</code>)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>≤ 1440px</code></td><td>Laptop</td><td>Topbar action labels hide (except Sync); icon buttons shrink to <code>2.35rem</code>.</td></tr>
+                <tr><td><code>≤ 1024px</code></td><td>Tablet</td><td>Layout collapses to 1 column; sidebar becomes an off-canvas drawer (<code>min(320px, 85vw)</code>).</td></tr>
+                <tr><td><code>≤ 768px</code></td><td>Large phone</td><td>12-column <code>.bento-grid</code> stacks to 1 column; <code>TaskDetailPanel</code> fills full width.</td></tr>
+                <tr><td><code>≤ 640px</code></td><td>Phone</td><td>Borders step down to <code>2px</code>, shadows to <code>2–3px</code>; block toolbars scroll horizontally.</td></tr>
+                <tr><td><code>≤ 400px</code></td><td>Small phone</td><td>Outer padding reduces to <code>0.35rem</code>; icon buttons compress to <code>2rem</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ── 5. Core Primitives ───────────────────────────────────────── -->
+        <section id="core-components" class="ds-section" data-section="core-components" data-keywords="buttons inputs select checkbox segmented weekday nav badge sync indicator v1 core">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Components · v1.0</span>
+            <h2>Core Primitives</h2>
+            <p class="ds-section-desc">Interactive previews of the controls used across Stones. Click Code on any panel to view or copy its markup.</p>
+          </div>
+
+          <div class="ds-grid-2">
+            <!-- Buttons -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Buttons &amp; Floating Actions</h3>
+                  <p class="ds-specimen-sub">.nb-button, .icon-button, .rich-button, FABs</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-buttons">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <button class="nb-button" type="button">Default</button>
+                  <button class="nb-button primary" type="button">Primary</button>
+                  <button class="nb-button action" type="button">Action</button>
+                  <button class="nb-button danger" type="button">Danger</button>
+                  <button class="nb-button" type="button" disabled>Disabled</button>
+                </div>
+                <div class="ds-row">
+                  <button class="icon-button" type="button" title="Edit" aria-label="Edit">
+                    <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                  </button>
+                  <button class="icon-button" type="button" title="Settings" aria-label="Settings">
+                    <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  </button>
+                  <button class="icon-button danger" type="button" title="Delete" aria-label="Delete">
+                    <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                  <span class="rte-sep"></span>
+                  <button class="rich-button rich-button--active" type="button" title="Bold"><strong>B</strong></button>
+                  <button class="rich-button" type="button" title="Underline" style="text-decoration:underline;">U</button>
+                  <button class="rich-button" type="button" title="List">•</button>
+                  <span class="rte-sep"></span>
+                  <button class="st-fab" type="button" title="Add block" aria-label="Add block">+</button>
+                  <button class="st-fab scroll-fab" type="button" title="Scroll to top" aria-label="Scroll to top">
+                    <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                  </button>
+                </div>
+              </div>
+              <pre id="code-buttons" class="ds-code-drawer" hidden>&lt;button class="nb-button primary"&gt;Primary&lt;/button&gt;
 &lt;button class="nb-button action"&gt;Action&lt;/button&gt;
 &lt;button class="nb-button danger"&gt;Danger&lt;/button&gt;
 &lt;button class="icon-button" title="Edit"&gt;&lt;Pencil size={16} /&gt;&lt;/button&gt;</pre>
-          </div>
+            </div>
 
-          <!-- Form Controls Specimen -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Inputs, Selects &amp; Checkboxes</h4>
-                <p class="ds-specimen-sub">Click or focus any field to see Stones' warm yellow lift</p>
+            <!-- Form Controls -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Inputs, Selects &amp; Checkboxes</h3>
+                  <p class="ds-specimen-sub">Focus a field to preview the light-mode yellow tint</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-inputs">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-inputs">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="ds-row">
-                <input class="nb-input" type="text" placeholder="Task title (focus me)..." style="flex:1; min-width:160px;" />
-                <select class="nb-select" aria-label="Priority select" style="width:auto;">
-                  <option>High Priority</option>
-                  <option selected>Medium Priority</option>
-                  <option>Low Priority</option>
-                </select>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <input class="nb-input" type="text" placeholder="Task title..." style="flex:1; min-width:150px;" />
+                  <select class="nb-select" aria-label="Priority select" style="width:auto;">
+                    <option>High Priority</option>
+                    <option selected>Medium Priority</option>
+                    <option>Low Priority</option>
+                  </select>
+                </div>
+                <div class="ds-row">
+                  <label class="st-checkbox">
+                    <input type="checkbox" checked />
+                    <span class="st-checkbox-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                    <span>Completed</span>
+                  </label>
+                  <label class="st-checkbox">
+                    <input type="checkbox" />
+                    <span class="st-checkbox-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                    <span>Open subtask</span>
+                  </label>
+                  <label class="st-checkbox is-disabled">
+                    <input type="checkbox" disabled />
+                    <span class="st-checkbox-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                    <span>Disabled</span>
+                  </label>
+                </div>
               </div>
-              <div class="ds-row">
-                <label class="st-checkbox">
-                  <input type="checkbox" checked />
-                  <span class="st-checkbox-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-                  <span>Completed</span>
-                </label>
-                <label class="st-checkbox">
-                  <input type="checkbox" />
-                  <span class="st-checkbox-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-                  <span>Open subtask</span>
-                </label>
-                <label class="st-checkbox is-disabled">
-                  <input type="checkbox" disabled />
-                  <span class="st-checkbox-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-                  <span>Disabled</span>
-                </label>
-              </div>
-            </div>
-            <pre id="code-inputs" class="ds-code-drawer" hidden>&lt;input class="nb-input" placeholder="Task title..." /&gt;
+              <pre id="code-inputs" class="ds-code-drawer" hidden>&lt;input class="nb-input" placeholder="Task title..." /&gt;
 &lt;select class="nb-select"&gt;&lt;option&gt;Medium Priority&lt;/option&gt;&lt;/select&gt;
 &lt;Checkbox checked={done} onChange={toggle} /&gt;</pre>
-          </div>
+            </div>
 
-          <!-- Priority, Badges & Sync Status -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Priorities, Badges &amp; Sync Indicator</h4>
-                <p class="ds-specimen-sub">Click the Sync button to cycle through all 5 live states</p>
+            <!-- Priorities, Badges & Sync Status -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Priorities, Badges &amp; Sync Status</h3>
+                  <p class="ds-specimen-sub">Click the sync control to cycle all five states</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-badges">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-badges">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="ds-row">
-                <span class="st-pill priority-high">High</span>
-                <span class="st-pill priority-medium">Medium</span>
-                <span class="st-pill priority-low">Low</span>
-                <span class="st-badge red">Blocked</span>
-                <span class="st-badge">Linked note</span>
-                <span class="st-badge yellow">Repeating</span>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <span class="st-pill priority-high">High</span>
+                  <span class="st-pill priority-medium">Medium</span>
+                  <span class="st-pill priority-low">Low</span>
+                  <span class="st-badge red">Blocked</span>
+                  <span class="st-badge">Linked note</span>
+                  <span class="st-badge yellow">Repeating</span>
+                </div>
+                <div class="ds-row">
+                  <button id="sync-cycle-btn" class="nb-button" type="button">Synced</button>
+                  <span id="sync-state-caption" style="font-family:var(--st-font-mono); font-size:0.75rem; color:var(--st-ink-muted);">1/5 · synced</span>
+                </div>
               </div>
-              <div class="ds-row">
-                <button id="sync-cycle-btn" class="nb-button" type="button">☁ Synced ↻</button>
-                <span id="sync-state-caption" style="font-size:0.78rem; font-weight:800; color:var(--st-ink-muted);">State 1/5: synced</span>
-              </div>
-            </div>
-            <pre id="code-badges" class="ds-code-drawer" hidden>&lt;span class="priority-high"&gt;High&lt;/span&gt;
+              <pre id="code-badges" class="ds-code-drawer" hidden>&lt;span class="priority-high"&gt;High&lt;/span&gt;
 &lt;Badge tone="red"&gt;Blocked&lt;/Badge&gt;
 &lt;SyncStatusIndicator status={syncStatus} onSync={syncNow} /&gt;</pre>
-          </div>
-
-          <!-- Segmented Control & Weekday Picker -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Segmented Switch &amp; Multi-Day Picker</h4>
-                <p class="ds-specimen-sub">Calendar Month/Week switcher &amp; Recurring Task weekday selector</p>
-              </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-pickers">&lt;/&gt; Code</button>
             </div>
-            <div class="ds-specimen-body">
-              <div class="ds-row">
-                <div class="st-segmented" role="group" aria-label="Demo view mode" data-segmented>
-                  <button type="button" aria-pressed="true">⊞ Month</button>
-                  <button type="button" aria-pressed="false">▥ Week</button>
+
+            <!-- Segmented Control & Day Pills -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Segmented Control &amp; Day Pills</h3>
+                  <p class="ds-specimen-sub">Reusable mode toggle and weekday pill group</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-pickers">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <div class="st-segmented" role="group" aria-label="Sample view switch" data-segmented>
+                    <button type="button" aria-pressed="true">List</button>
+                    <button type="button" aria-pressed="false">Grid</button>
+                  </div>
+                </div>
+                <div class="ds-row" role="group" aria-label="Weekday selector">
+                  <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Sun</button>
+                  <button class="st-day-pill" type="button" aria-pressed="true" data-day-pill>Mon</button>
+                  <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Tue</button>
+                  <button class="st-day-pill" type="button" aria-pressed="true" data-day-pill>Wed</button>
+                  <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Thu</button>
+                  <button class="st-day-pill" type="button" aria-pressed="true" data-day-pill>Fri</button>
+                  <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Sat</button>
                 </div>
               </div>
-              <div class="ds-row" role="group" aria-label="Repeat on weekdays">
-                <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Sun</button>
-                <button class="st-day-pill" type="button" aria-pressed="true" data-day-pill>Mon</button>
-                <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Tue</button>
-                <button class="st-day-pill" type="button" aria-pressed="true" data-day-pill>Wed</button>
-                <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Thu</button>
-                <button class="st-day-pill" type="button" aria-pressed="true" data-day-pill>Fri</button>
-                <button class="st-day-pill" type="button" aria-pressed="false" data-day-pill>Sat</button>
-              </div>
-            </div>
-            <pre id="code-pickers" class="ds-code-drawer" hidden>&lt;div class="st-segmented" role="group"&gt;
-  &lt;button aria-pressed="true"&gt;Month&lt;/button&gt;
-  &lt;button aria-pressed="false"&gt;Week&lt;/button&gt;
+              <pre id="code-pickers" class="ds-code-drawer" hidden>&lt;div class="st-segmented" role="group"&gt;
+  &lt;button aria-pressed="true"&gt;List&lt;/button&gt;
+  &lt;button aria-pressed="false"&gt;Grid&lt;/button&gt;
 &lt;/div&gt;</pre>
-          </div>
-        </div>
-      </section>
-
-      <!-- ═══════════════════════════════════════════════════════════════
-           5B. DOMAIN PATTERNS (KPIs, Calendar, Heatmap, Code, Cut State)
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="domain-patterns" class="bento-card hover-static ds-section" data-section="domain-patterns" data-keywords="metrics kpi insights heatmap calendar cells code block cut state clipboard">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag mint">Production v1.0</span>
-            <h3>Workspace, Calendar &amp; Insights Patterns</h3>
-            <p class="ds-section-desc">Domain-specific components composing Stones' core views.</p>
-          </div>
-        </div>
-
-        <h4 class="ds-subheading">Insights Performance Metric Cards (7 Warm Tones)</h4>
-        <div class="ds-grid-7">
-          <div class="bento-card st-metric gold"><p class="st-metric-label">Tasks</p><p class="st-metric-value">48</p></div>
-          <div class="bento-card st-metric amber"><p class="st-metric-label">Completed</p><p class="st-metric-value">39</p></div>
-          <div class="bento-card st-metric mustard"><p class="st-metric-label">Failed</p><p class="st-metric-value">3</p></div>
-          <div class="bento-card st-metric yellow"><p class="st-metric-label">Rate</p><p class="st-metric-value">81%</p></div>
-          <div class="bento-card st-metric lemon"><p class="st-metric-label">Fail Rate</p><p class="st-metric-value">6%</p></div>
-          <div class="bento-card st-metric cream"><p class="st-metric-label">Overdue</p><p class="st-metric-value">2</p></div>
-          <div class="bento-card st-metric sunshine"><p class="st-metric-label">Streak</p><p class="st-metric-value">14d</p></div>
-        </div>
-
-        <div class="ds-grid-2" style="margin-top: 1.25rem;">
-          <!-- Calendar Day Cells -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Calendar Day Cell States</h4>
-                <p class="ds-specimen-sub">Default, Today, Selected, Past &amp; Drag-Drop Target</p>
-              </div>
             </div>
-            <div class="ds-specimen-body">
-              <div class="ds-cal-grid">
-                <button type="button" class="ds-cal-cell is-past">
-                  <strong style="font-size:0.82rem;">14 · Past</strong>
-                  <div class="ds-cal-dots">
-                    <span class="ds-dot" style="background:#10b981;color:#fff;">✓</span>
-                    <span class="ds-dot" style="background:#ef4444;color:#fff;">✕</span>
-                  </div>
-                </button>
-                <button type="button" class="ds-cal-cell is-today">
-                  <strong style="font-size:0.82rem;">19 · Today</strong>
-                  <div class="ds-cal-dots">
-                    <span class="ds-dot" style="background:#ff5a5f;"></span>
-                    <span class="ds-dot" style="background:#ffb84d;"></span>
-                    <span class="ds-dot" style="background:#2ef2a6;"></span>
-                  </div>
-                </button>
-                <button type="button" class="ds-cal-cell is-selected">
-                  <strong style="font-size:0.82rem;">20 · Active</strong>
-                  <div class="ds-cal-dots">
-                    <span class="ds-dot" style="background:#ffb84d;"></span>
-                  </div>
-                </button>
-                <button type="button" class="ds-cal-cell">
-                  <strong style="font-size:0.82rem;">21 · Open</strong>
-                  <div class="ds-cal-dots">
-                    <span class="ds-dot" style="background:#2ef2a6;"></span>
-                  </div>
-                </button>
-                <button type="button" class="ds-cal-cell is-drop">
-                  <strong style="font-size:0.82rem;">22 · Drop</strong>
-                  <span style="font-size:0.7rem; font-weight:900;">Drop here</span>
-                </button>
-              </div>
+          </div>
+        </section>
+
+        <!-- ── 6. App Patterns ──────────────────────────────────────────── -->
+        <section id="domain-patterns" class="ds-section" data-section="domain-patterns" data-keywords="metrics kpi insights heatmap calendar cells code block cut state clipboard">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Components · v1.0</span>
+            <h2>App Patterns</h2>
+            <p class="ds-section-desc">Composed components built for the Workspace, Calendar, and Insights views.</p>
+          </div>
+
+          <h3 class="ds-subheading">Insights Metric Cards</h3>
+          <div class="ds-stage-panel">
+            <div class="ds-grid-7">
+              <div class="bento-card st-metric gold"><p class="st-metric-label">Tasks</p><p class="st-metric-value">48</p></div>
+              <div class="bento-card st-metric amber"><p class="st-metric-label">Completed</p><p class="st-metric-value">39</p></div>
+              <div class="bento-card st-metric mustard"><p class="st-metric-label">Failed</p><p class="st-metric-value">3</p></div>
+              <div class="bento-card st-metric yellow"><p class="st-metric-label">Rate</p><p class="st-metric-value">81%</p></div>
+              <div class="bento-card st-metric lemon"><p class="st-metric-label">Fail Rate</p><p class="st-metric-value">6%</p></div>
+              <div class="bento-card st-metric cream"><p class="st-metric-label">Overdue</p><p class="st-metric-value">2</p></div>
+              <div class="bento-card st-metric sunshine"><p class="st-metric-label">Streak</p><p class="st-metric-value">14d</p></div>
             </div>
           </div>
 
-          <!-- Heatmap Specimen -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Contribution Heatmap Cluster</h4>
-                <p id="heatmap-readout" class="ds-specimen-sub">Hover any square to inspect completions</p>
+          <div class="ds-grid-2" style="margin-top:1.25rem;">
+            <!-- Calendar Day Cells -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Calendar Day Cells</h3>
+                  <p class="ds-specimen-sub">Past, Today, Selected, and Default day states</p>
+                </div>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-cal-grid">
+                  <button type="button" class="ds-cal-cell is-past">
+                    <strong style="font-size:0.75rem;">14 · Past</strong>
+                    <div class="ds-cal-dots">
+                      <span class="ds-dot" style="background:#10b981;color:#fff;">✓</span>
+                      <span class="ds-dot" style="background:#ef4444;color:#fff;">×</span>
+                    </div>
+                  </button>
+                  <button type="button" class="ds-cal-cell is-today">
+                    <strong style="font-size:0.75rem;">19 · Today</strong>
+                    <div class="ds-cal-dots">
+                      <span class="ds-dot" style="background:#ff5a5f;"></span>
+                      <span class="ds-dot" style="background:#ffb84d;"></span>
+                      <span class="ds-dot" style="background:#2ef2a6;"></span>
+                    </div>
+                  </button>
+                  <button type="button" class="ds-cal-cell is-selected">
+                    <strong style="font-size:0.75rem;">20 · Selected</strong>
+                    <div class="ds-cal-dots">
+                      <span class="ds-dot" style="background:#ffb84d;"></span>
+                    </div>
+                  </button>
+                  <button type="button" class="ds-cal-cell">
+                    <strong style="font-size:0.75rem;">21 · Open</strong>
+                    <div class="ds-cal-dots">
+                      <span class="ds-dot" style="background:#2ef2a6;"></span>
+                    </div>
+                  </button>
+                </div>
               </div>
             </div>
-            <div class="ds-specimen-body">
-              <div class="ds-heatmap-wrap">
-                <div id="demo-heatmap" class="ds-heatmap-grid"></div>
-              </div>
-            </div>
-          </div>
 
-          <!-- Code Terminal + Cut State -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Terminal Code Block Surface</h4>
-                <p class="ds-specimen-sub">#111111 canvas + #2ef2a6 phosphor mint monospace</p>
+            <!-- Heatmap -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Activity Heatmap</h3>
+                  <p id="heatmap-readout" class="ds-specimen-sub">Hover or focus any square to see daily count</p>
+                </div>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-heatmap-wrap">
+                  <div id="demo-heatmap" class="ds-heatmap-grid"></div>
+                </div>
               </div>
             </div>
-            <div class="ds-specimen-body">
-              <pre class="st-code-surface"><code>// Stones Optimistic Local-First Write
+
+            <!-- Code Block -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Code Block</h3>
+                  <p class="ds-specimen-sub">#111111 background with #2ef2a6 monospace text</p>
+                </div>
+              </div>
+              <div class="ds-specimen-body">
+                <pre class="st-code-surface"><code>// Local write followed by outbox enqueue
 await db.blocks.put(updatedBlock);
 await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", payload: updatedBlock }]);</code></pre>
+              </div>
             </div>
-          </div>
 
-          <!-- Rich Text Swatches + Cut Block State -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Note Swatches &amp; Cut Clipboard State</h4>
-                <p class="ds-specimen-sub">9-color NoteBlock palette + .bento-card.is-cut dashed preview</p>
+            <!-- Rich Text Swatches & Cut State -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Note Text Colors &amp; Cut State</h3>
+                  <p class="ds-specimen-sub">9-swatch NoteBlock palette and .bento-card.is-cut state</p>
+                </div>
               </div>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="ds-row">
-                <button type="button" class="rte-swatch" style="background:#111111;" data-copy="#111111" title="#111111"></button>
-                <button type="button" class="rte-swatch" style="background:#ff5a5f;" data-copy="#ff5a5f" title="#ff5a5f"></button>
-                <button type="button" class="rte-swatch" style="background:#ff8c42;" data-copy="#ff8c42" title="#ff8c42"></button>
-                <button type="button" class="rte-swatch" style="background:#ffdc4a;" data-copy="#ffdc4a" title="#ffdc4a"></button>
-                <button type="button" class="rte-swatch" style="background:#2ef2a6;" data-copy="#2ef2a6" title="#2ef2a6"></button>
-                <button type="button" class="rte-swatch" style="background:#21caff;" data-copy="#21caff" title="#21caff"></button>
-                <button type="button" class="rte-swatch" style="background:#a78bfa;" data-copy="#a78bfa" title="#a78bfa"></button>
-                <button type="button" class="rte-swatch" style="background:#f472b6;" data-copy="#f472b6" title="#f472b6"></button>
-                <button type="button" class="rte-swatch" style="background:#ffffff;" data-copy="#ffffff" title="#ffffff"></button>
-              </div>
-              <div class="bento-card hover-static is-cut" style="padding:0.85rem;">
-                <strong style="font-size:0.86rem;">✂ Cut Block State (<code>.bento-card.is-cut</code>)</strong>
-                <p style="margin:0.2rem 0 0; font-size:0.78rem; color:var(--st-ink-muted); font-weight:700;">55% opacity + dashed border while queued on the Stones clipboard.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ═══════════════════════════════════════════════════════════════
-           5C. OVERLAYS (Modal, Context Menu, Toasts)
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="overlays" class="bento-card hover-static ds-section" data-section="overlays" data-keywords="modal dialog context menu toast notifications sonner">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag mint">Production v1.0</span>
-            <h3>Modals, Context Menus &amp; Toasts</h3>
-            <p class="ds-section-desc">High-elevation overlays with <code>5px</code> modal frames, dashed context-menu dividers, and Sonner-matched toasts.</p>
-          </div>
-        </div>
-
-        <div class="ds-grid-2">
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Block Context Menu</h4>
-                <p class="ds-specimen-sub">.block-context-menu with dashed dividers &amp; danger action</p>
-              </div>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="block-context-menu" role="menu">
-                <div class="block-context-menu-header">Block Actions</div>
-                <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Moved block up">↑ Move Up</button>
-                <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Block duplicated">＋ Duplicate Block</button>
-                <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Added to clipboard">✂ Cut Block</button>
-                <div class="block-context-menu-divider"></div>
-                <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Block archived">▤ Archive</button>
-                <div class="block-context-menu-divider"></div>
-                <button type="button" class="block-context-menu-item danger" role="menuitem" data-demo-toast-error="Block moved to recovery">🗑 Delete Block</button>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <button type="button" class="rte-swatch" style="background:#111111;" data-copy="#111111" title="#111111"></button>
+                  <button type="button" class="rte-swatch" style="background:#ff5a5f;" data-copy="#ff5a5f" title="#ff5a5f"></button>
+                  <button type="button" class="rte-swatch" style="background:#ff8c42;" data-copy="#ff8c42" title="#ff8c42"></button>
+                  <button type="button" class="rte-swatch" style="background:#ffdc4a;" data-copy="#ffdc4a" title="#ffdc4a"></button>
+                  <button type="button" class="rte-swatch" style="background:#2ef2a6;" data-copy="#2ef2a6" title="#2ef2a6"></button>
+                  <button type="button" class="rte-swatch" style="background:#21caff;" data-copy="#21caff" title="#21caff"></button>
+                  <button type="button" class="rte-swatch" style="background:#a78bfa;" data-copy="#a78bfa" title="#a78bfa"></button>
+                  <button type="button" class="rte-swatch" style="background:#f472b6;" data-copy="#f472b6" title="#f472b6"></button>
+                  <button type="button" class="rte-swatch" style="background:#ffffff;" data-copy="#ffffff" title="#ffffff"></button>
+                </div>
+                <div class="bento-card hover-static is-cut" style="padding:0.85rem;">
+                  <strong style="font-size:0.85rem;">Cut block (<code>.bento-card.is-cut</code>)</strong>
+                  <p style="margin:0.2rem 0 0; font-size:0.78rem; color:var(--st-ink-muted); font-weight:600;">55% opacity with dashed border while queued on the clipboard.</p>
+                </div>
               </div>
             </div>
           </div>
+        </section>
 
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">Modal Dialog &amp; Live Toasts</h4>
-                <p class="ds-specimen-sub">Launch an interactive .modal-card or fire real toasts</p>
+        <!-- ── 7. Overlays ──────────────────────────────────────────────── -->
+        <section id="overlays" class="ds-section" data-section="overlays" data-keywords="modal dialog context menu toast notifications sonner">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Components · v1.0</span>
+            <h2>Overlays</h2>
+            <p class="ds-section-desc">Context menus, modal dialogs, and status toasts rendered above workspace content.</p>
+          </div>
+
+          <div class="ds-grid-2">
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Block Context Menu</h3>
+                  <p class="ds-specimen-sub">.block-context-menu opened on right-click</p>
+                </div>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="block-context-menu" role="menu">
+                  <div class="block-context-menu-header">Block Actions</div>
+                  <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Moved block up">
+                    <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                    <span>Move Up</span>
+                  </button>
+                  <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Block duplicated">
+                    <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <span>Duplicate</span>
+                  </button>
+                  <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Block cut to clipboard">
+                    <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+                    <span>Cut</span>
+                  </button>
+                  <div class="block-context-menu-divider"></div>
+                  <button type="button" class="block-context-menu-item" role="menuitem" data-demo-toast="Block archived">
+                    <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+                    <span>Archive</span>
+                  </button>
+                  <div class="block-context-menu-divider"></div>
+                  <button type="button" class="block-context-menu-item danger" role="menuitem" data-demo-toast-error="Block moved to recovery">
+                    <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    <span>Delete</span>
+                  </button>
+                </div>
               </div>
             </div>
-            <div class="ds-specimen-body">
-              <div class="ds-row">
-                <button class="nb-button primary" type="button" data-open-modal="demo-modal">Open Modal Dialog</button>
-                <button class="nb-button action" type="button" data-demo-toast="Workspace synced to Supabase!">Fire Success Toast</button>
-                <button class="nb-button danger" type="button" data-demo-toast-error="End date cannot precede start date.">Fire Error Toast</button>
+
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Modal &amp; Toasts</h3>
+                  <p class="ds-specimen-sub">5px dialog frame and Sonner-styled toast pills</p>
+                </div>
               </div>
-              <div class="st-toast success" style="width:fit-content;">✓ Task completed — streak extended to 14d</div>
-              <div class="st-toast error" style="width:fit-content;">⚠ Sync conflict — retrying with backoff</div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <button class="nb-button primary" type="button" data-open-modal="demo-modal">Open Modal</button>
+                  <button class="nb-button action" type="button" data-demo-toast="Workspace synced">Success Toast</button>
+                  <button class="nb-button danger" type="button" data-demo-toast-error="End date cannot precede start date.">Error Toast</button>
+                </div>
+                <div class="st-toast success" style="width:fit-content;">✓ Task marked complete</div>
+                <div class="st-toast error" style="width:fit-content;">! Sync failed — retrying automatically</div>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- ═══════════════════════════════════════════════════════════════
-           6. FUTURE DESIGN CHOICES & EVOLUTION ROADMAP
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="future-choices" class="bento-card hover-static ds-section" data-section="future-choices" data-keywords="future design choices tokens contrast accessibility density theme packs guidelines do dont">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag future">Future Architecture · v1.1+</span>
-            <h3>Future Design Choices &amp; Evolution</h3>
-            <p class="ds-section-desc">
-              Strategic design decisions Stones can adopt next to scale from a single-theme workspace into a rock-solid, accessible, multi-density platform — while staying 100% loyal to its Neo-Brutalist roots.
-            </p>
+        <!-- ── 8. Design Direction ──────────────────────────────────────── -->
+        <section id="future-choices" class="ds-section" data-section="future-choices" data-keywords="future design choices tokens contrast accessibility density theme packs guidelines do dont">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Roadmap · v1.1+</span>
+            <h2>Design Direction</h2>
+            <p class="ds-section-desc">Proposed updates to the token layer, density options, and dark-mode contrast for upcoming Stones releases.</p>
           </div>
-        </div>
 
-        <div class="ds-grid-2">
-          <article class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">1. Unified Semantic Token Contract (<code>--st-*</code>)</h4>
-                <p class="ds-specimen-sub">Eliminate hardcoded hex strings in JSX components</p>
+          <div class="ds-grid-2">
+            <article class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Semantic CSS Variables (<code>--st-*</code>)</h3>
+                  <p class="ds-specimen-sub">Replace inline hex utilities across JSX components</p>
+                </div>
               </div>
-              <span class="st-pill priority-high">HIGH IMPACT</span>
-            </div>
-            <div class="ds-specimen-body">
-              <p style="margin:0; font-size:0.86rem; font-weight:600; line-height:1.55; color:var(--st-ink-secondary);">
-                Today <code>base.css</code> defines <code>--dark-*</code> variables, while light colors and dark borders (<code>#ffdc4a</code>, <code>#1e232a</code>) are repeated inline across JSX Tailwind utilities. Migrating to <code>tokens.css</code> semantic tokens unlocks zero-JSX theme packs:
-              </p>
-              <div class="ds-grid-3">
-                <div class="ds-theme-pack" style="background:#fff7e8; color:#111;">
-                  <strong style="font-size:0.78rem;">Stones Classic</strong>
-                  <div class="ds-theme-dots">
-                    <span class="ds-theme-dot" style="background:#fffdf6;"></span>
-                    <span class="ds-theme-dot" style="background:#ffdc4a;"></span>
-                    <span class="ds-theme-dot" style="background:#2ef2a6;"></span>
+              <div class="ds-specimen-body is-plain">
+                <p class="ds-note-body">
+                  Right now <code>base.css</code> defines <code>--dark-*</code> variables while light colors and dark borders (<code>#ffdc4a</code>, <code>#1e232a</code>) appear inline in component classes. Moving them to <code>tokens.css</code> allows additional palettes without editing JSX.
+                </p>
+                <div class="ds-grid-3">
+                  <div class="ds-theme-pack" style="background:#fff7e8; color:#111;">
+                    <strong style="font-size:0.78rem;">Stones Classic</strong>
+                    <div class="ds-theme-dots">
+                      <span class="ds-theme-dot" style="background:#fffdf6;"></span>
+                      <span class="ds-theme-dot" style="background:#ffdc4a;"></span>
+                      <span class="ds-theme-dot" style="background:#2ef2a6;"></span>
+                    </div>
+                  </div>
+                  <div class="ds-theme-pack" style="background:#f1f7ec; color:#111;">
+                    <strong style="font-size:0.78rem;">Matcha Paper</strong>
+                    <div class="ds-theme-dots">
+                      <span class="ds-theme-dot" style="background:#f9fcf6;"></span>
+                      <span class="ds-theme-dot" style="background:#8ce99a;"></span>
+                      <span class="ds-theme-dot" style="background:#ffd43b;"></span>
+                    </div>
+                  </div>
+                  <div class="ds-theme-pack" style="background:#0a0f1c; color:#dce4f2;">
+                    <strong style="font-size:0.78rem;">Midnight Cobalt</strong>
+                    <div class="ds-theme-dots">
+                      <span class="ds-theme-dot" style="background:#111a2e;"></span>
+                      <span class="ds-theme-dot" style="background:#21caff;"></span>
+                      <span class="ds-theme-dot" style="background:#ffdc4a;"></span>
+                    </div>
                   </div>
                 </div>
-                <div class="ds-theme-pack" style="background:#f1f7ec; color:#111;">
-                  <strong style="font-size:0.78rem;">Matcha Paper</strong>
-                  <div class="ds-theme-dots">
-                    <span class="ds-theme-dot" style="background:#f9fcf6;"></span>
-                    <span class="ds-theme-dot" style="background:#8ce99a;"></span>
-                    <span class="ds-theme-dot" style="background:#ffd43b;"></span>
+              </div>
+            </article>
+
+            <article class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Density &amp; Accessibility</h3>
+                  <p class="ds-specimen-sub">Compact layout option, keyboard focus, and reduced motion</p>
+                </div>
+              </div>
+              <div class="ds-specimen-body is-plain">
+                <p class="ds-note-body">
+                  Adding <code>data-density="compact"</code> scales control borders from <code>3px</code> to <code>2px</code> and shadows from <code>4px</code> to <code>2px</code> for denser task lists. Use the Comfortable / Compact toggle in the header to test it on this page.
+                </p>
+                <p class="ds-note-body">
+                  Shared <code>:focus-visible</code> outlines (<code>3px solid #21caff</code> light / <code>#ffdc4a</code> dark) and <code>prefers-reduced-motion: reduce</code> rules keep keyboard navigation clear without hover jumps.
+                </p>
+              </div>
+            </article>
+          </div>
+
+          <h3 class="ds-subheading">Dark-Mode Contrast Updates</h3>
+          <div class="ds-table-wrap">
+            <table class="ds-table">
+              <thead>
+                <tr>
+                  <th>Token</th>
+                  <th>Current</th>
+                  <th>Proposed (v1.1)</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>--dark-text-muted</code></td>
+                  <td><code>#7a7670</code> on <code>#12151a</code> (~4.0:1)</td>
+                  <td><code>#9a958d</code> (~6.1:1)</td>
+                  <td>Meets WCAG AA (4.5:1) for secondary metadata labels while keeping the warm neutral tone.</td>
+                </tr>
+                <tr>
+                  <td>Dark Primary &amp; Action text</td>
+                  <td><code>#c8c3ba</code> on <code>#7a6200</code> / <code>#0a6b42</code></td>
+                  <td><code>#ffffff</code> (~5.5:1 / ~6.4:1)</td>
+                  <td>Passes WCAG AA across primary and action buttons in dark mode.</td>
+                </tr>
+                <tr>
+                  <td><code>--dark-border</code> hover</td>
+                  <td><code>#1e232a</code> static</td>
+                  <td><code>#2d3540</code> on hover</td>
+                  <td>Clarifies control edges on low-brightness displays.</td>
+                </tr>
+                <tr>
+                  <td>Completed task ink</td>
+                  <td><code>#5a5650</code> (~2.4:1)</td>
+                  <td><code>#7a7670</code></td>
+                  <td>Keeps crossed-out items legible while visually recessed.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="ds-subheading">Usage Guidelines</h3>
+          <div class="ds-grid-2">
+            <div class="ds-do-card">
+              <p class="ds-guideline-title">Do</p>
+              <ul class="ds-guideline-list">
+                <li>Use <code>3px</code> solid borders on interactive controls and <code>4px</code> on card containers.</li>
+                <li>Keep shadows flat with zero blur (<code>4px 4px 0</code>).</li>
+                <li>Add <code>.hover-static</code> to large layout wrappers like calendars, heatmaps, and sidebars.</li>
+                <li>Pair saturated light-mode fills with muted dark-mode tints.</li>
+              </ul>
+            </div>
+            <div class="ds-dont-card">
+              <p class="ds-guideline-title">Don't</p>
+              <ul class="ds-guideline-list">
+                <li>Avoid mixing blurred drop shadows or translucent glass panels with brutalist cards.</li>
+                <li>Avoid <code>1px</code> gray borders on primary buttons or modals inside the Stones app.</li>
+                <li>Avoid full-width bright yellow or mint fills on dark-mode cards.</li>
+                <li>Avoid adding colored left-border strips to workspace blocks.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 9. Upcoming Components ───────────────────────────────────── -->
+        <section id="future-components" class="ds-section" data-section="future-components" data-keywords="future components tabs switch callout alert chip tag progress stepper accordion tooltip empty skeleton timeblock slash menu">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Roadmap · v1.1+</span>
+            <h2>Upcoming Components</h2>
+            <p class="ds-section-desc">Ten ready-to-use components in <code>future-components.css</code> designed for planned features like tags, callouts, time blocking, and inline slash menus.</p>
+          </div>
+
+          <div class="ds-grid-2">
+            <!-- Tabs -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Tabs (<code>.st-tabs</code>)</h3>
+                  <p class="ds-specimen-sub">Supports click and Left/Right arrow navigation</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-tabs">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="st-tabs" data-tabs>
+                  <div class="st-tablist" role="tablist" aria-label="Workspace tabs">
+                    <button class="st-tab" role="tab" aria-selected="true" data-tab-target="tab-overview" type="button">Overview</button>
+                    <button class="st-tab" role="tab" aria-selected="false" data-tab-target="tab-activity" type="button">Activity</button>
+                    <button class="st-tab" role="tab" aria-selected="false" data-tab-target="tab-backlinks" type="button">Backlinks</button>
+                  </div>
+                  <div id="tab-overview" class="st-tabpanel" role="tabpanel">
+                    <strong>Overview:</strong> Active tab lifts <code>-1px</code> with a yellow fill and connects cleanly to the panel border.
+                  </div>
+                  <div id="tab-activity" class="st-tabpanel" role="tabpanel" hidden>
+                    <strong>Activity:</strong> Recent page edits, completed tasks, and sync timestamps.
+                  </div>
+                  <div id="tab-backlinks" class="st-tabpanel" role="tabpanel" hidden>
+                    <strong>Backlinks:</strong> Pages and notes referencing this document.
                   </div>
                 </div>
-                <div class="ds-theme-pack" style="background:#0a0f1c; color:#dce4f2;">
-                  <strong style="font-size:0.78rem;">Midnight Cobalt</strong>
-                  <div class="ds-theme-dots">
-                    <span class="ds-theme-dot" style="background:#111a2e;"></span>
-                    <span class="ds-theme-dot" style="background:#21caff;"></span>
-                    <span class="ds-theme-dot" style="background:#ffdc4a;"></span>
-                  </div>
-                </div>
               </div>
-            </div>
-          </article>
-
-          <article class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">2. Adaptive Density &amp; Motion Accessibility</h4>
-                <p class="ds-specimen-sub">Power-user Compact mode + WCAG keyboard focus &amp; reduced motion</p>
-              </div>
-              <span class="st-pill priority-low">LIVE IN TOPBAR</span>
-            </div>
-            <div class="ds-specimen-body">
-              <p style="margin:0; font-size:0.86rem; font-weight:600; line-height:1.55; color:var(--st-ink-secondary);">
-                Power users managing 30+ daily tasks benefit from a <strong>Compact</strong> density attribute (<code>data-density="compact"</code>) that scales borders from <code>3px → 2px</code> and shadows from <code>4px → 2px</code> without dropping Neo-Brutalist crispness. Try toggling <strong>Comfortable / Compact</strong> in the top bar right now!
-              </p>
-              <p style="margin:0; font-size:0.86rem; font-weight:600; line-height:1.55; color:var(--st-ink-secondary);">
-                Add global <code>:focus-visible</code> rings (<code>3px solid #21caff</code> light / <code>#ffdc4a</code> dark) and respect <code>prefers-reduced-motion: reduce</code> to disable translate jumps for vestibular-sensitive users.
-              </p>
-            </div>
-          </article>
-        </div>
-
-        <h4 class="ds-subheading">3. Dark-Mode Contrast Hardening Audit</h4>
-        <div class="ds-table-wrap">
-          <table class="ds-table">
-            <thead>
-              <tr>
-                <th>Token</th>
-                <th>Current Value</th>
-                <th>Recommended v1.1 Upgrade</th>
-                <th>Rationale</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>--dark-text-muted</code></td>
-                <td><code>#7a7670</code> on <code>#12151a</code> (~4.0:1)</td>
-                <td><code>#9a958d</code> on <code>#12151a</code> (~6.1:1)</td>
-                <td>Brings secondary labels &amp; metadata cleanly above WCAG AA (4.5:1) without losing warm parchment tone (live in <code>tokens.css</code>).</td>
-              </tr>
-              <tr>
-                <td>Dark Primary &amp; Action CTA ink</td>
-                <td><code>#c8c3ba</code> on <code>#7a6200</code> / <code>#0a6b42</code> (~3.4–3.8:1)</td>
-                <td><code>#ffffff</code> on <code>#7a6200</code> (~5.5:1) &amp; <code>#0a6b42</code> (~6.4:1)</td>
-                <td>Fixes dark-mode CTA &amp; pill contrast to pass WCAG AA across all primary &amp; action buttons (live in <code>tokens.css</code>).</td>
-              </tr>
-              <tr>
-                <td><code>--dark-border</code> (hover)</td>
-                <td><code>#1e232a</code> static</td>
-                <td><code>#2d3540</code> on hover</td>
-                <td>Improves card/control edge clarity on dark OLED displays while keeping obsidian depth.</td>
-              </tr>
-              <tr>
-                <td><code>TaskBlock</code> subtle ink</td>
-                <td><code>#5a5650</code> (~2.4:1)</td>
-                <td><code>#7a7670</code> for completed strikethrough</td>
-                <td>Keeps completed items readable while visually recessed.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h4 class="ds-subheading">4. Visual Consistency Guardrails (Do's &amp; Don'ts)</h4>
-        <div class="ds-grid-2">
-          <div class="ds-do-card">
-            <strong style="font-size:0.92rem;">✓ DO — Keep Stones Unmistakable</strong>
-            <ul style="margin:0.5rem 0 0; padding-left:1.2rem; font-size:0.84rem; font-weight:600; line-height:1.6;">
-              <li>Use <code>3px</code> solid borders on interactive controls and <code>4px</code> on parent cards.</li>
-              <li>Use hard offset shadows (<code>Xpx Ypx 0</code>) with zero blur radius.</li>
-              <li>Add <code>.hover-static</code> on large layout wrappers (Calendar grids, Insights cards, Sidebars).</li>
-              <li>Pair vibrant Light Mode accents with muted deep surface variants in Dark Mode.</li>
-            </ul>
-          </div>
-          <div class="ds-dont-card">
-            <strong style="font-size:0.92rem;">✕ DON'T — Avoid Style Drift</strong>
-            <ul style="margin:0.5rem 0 0; padding-left:1.2rem; font-size:0.84rem; font-weight:600; line-height:1.6;">
-              <li>Never mix glassmorphism, backdrop blur, or soft ambient box shadows with brutalist cards.</li>
-              <li>Never use thin <code>1px</code> gray borders on primary buttons or modals.</li>
-              <li>Never put raw neon <code>#ffdc4a</code> or <code>#2ef2a6</code> fills on full-width dark-mode cards.</li>
-              <li>Never apply colored thick left-border rails to workspace blocks (deliberately retired in Aug 2026).</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <!-- ═══════════════════════════════════════════════════════════════
-           7. FUTURE COMPONENTS LIBRARY (10 INTERACTIVE COMPONENTS)
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="future-components" class="bento-card hover-static ds-section" data-section="future-components" data-keywords="future components tabs switch callout alert chip tag progress stepper accordion tooltip empty skeleton timeblock slash menu">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag future">Future Component Library · 10 Ready-to-Adopt Patterns</span>
-            <h3>Future Components</h3>
-            <p class="ds-section-desc">
-              Ten production-ready components in <code>future-components.css</code> tailored to Stones' roadmap (Knowledge Management tags, Time-Blocking calendar, Slash commands, Rich Callouts, Settings switches, Onboarding steppers) — strictly consistent with Stones' current visual DNA.
-            </p>
-          </div>
-        </div>
-
-        <div class="ds-grid-2">
-          <!-- 1. Tabs Bar -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">01 · Tabs Bar (<code>.st-tabs</code>)</h4>
-                <p class="ds-specimen-sub">For Insights breakdowns, Settings groups &amp; View modes</p>
-              </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-tabs">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="st-tabs" data-tabs>
-                <div class="st-tablist" role="tablist" aria-label="Workspace tabs">
-                  <button class="st-tab" role="tab" aria-selected="true" data-tab-target="tab-overview" type="button">Overview</button>
-                  <button class="st-tab" role="tab" aria-selected="false" data-tab-target="tab-activity" type="button">Activity</button>
-                  <button class="st-tab" role="tab" aria-selected="false" data-tab-target="tab-backlinks" type="button">Backlinks</button>
-                </div>
-                <div id="tab-overview" class="st-tabpanel" role="tabpanel">
-                  <strong>Overview Panel:</strong> Active tab rises <code>-1px</code> with a Solar Yellow fill and crisp hard border.
-                </div>
-                <div id="tab-activity" class="st-tabpanel" role="tabpanel" hidden>
-                  <strong>Activity Panel:</strong> Track page revisions, task completions, and synced timestamps.
-                </div>
-                <div id="tab-backlinks" class="st-tabpanel" role="tabpanel" hidden>
-                  <strong>Backlinks Panel:</strong> Future Knowledge Management view listing every page linking here.
-                </div>
-              </div>
-            </div>
-            <pre id="code-f-tabs" class="ds-code-drawer" hidden>&lt;div class="st-tabs"&gt;
+              <pre id="code-f-tabs" class="ds-code-drawer" hidden>&lt;div class="st-tabs"&gt;
   &lt;div class="st-tablist" role="tablist"&gt;
     &lt;button class="st-tab" role="tab" aria-selected="true"&gt;Overview&lt;/button&gt;
     &lt;button class="st-tab" role="tab" aria-selected="false"&gt;Activity&lt;/button&gt;
   &lt;/div&gt;
   &lt;div class="st-tabpanel" role="tabpanel"&gt;...&lt;/div&gt;
 &lt;/div&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 2. Toggle Switch -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">02 · Toggle Switch (<code>.st-switch</code>)</h4>
-                <p class="ds-specimen-sub">For Settings preferences, notification toggles &amp; Compact mode</p>
+            <!-- Toggle Switch -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Toggle Switch (<code>.st-switch</code>)</h3>
+                  <p class="ds-specimen-sub">For settings preferences and notification options</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-switch">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-switch">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <label class="st-switch">
-                <input type="checkbox" checked />
-                <span class="st-switch-track"><span class="st-switch-thumb"></span></span>
-                <span>Auto-sync on tab focus</span>
-              </label>
-              <label class="st-switch">
-                <input type="checkbox" />
-                <span class="st-switch-track"><span class="st-switch-thumb"></span></span>
-                <span>Sound alerts for due reminders</span>
-              </label>
-              <label class="st-switch is-disabled">
-                <input type="checkbox" disabled />
-                <span class="st-switch-track"><span class="st-switch-thumb"></span></span>
-                <span>Offline-only lock (disabled)</span>
-              </label>
-            </div>
-            <pre id="code-f-switch" class="ds-code-drawer" hidden>&lt;label class="st-switch"&gt;
+              <div class="ds-specimen-body">
+                <label class="st-switch">
+                  <input type="checkbox" checked />
+                  <span class="st-switch-track"><span class="st-switch-thumb"></span></span>
+                  <span>Sync when tab regains focus</span>
+                </label>
+                <label class="st-switch">
+                  <input type="checkbox" />
+                  <span class="st-switch-track"><span class="st-switch-thumb"></span></span>
+                  <span>Play sound for due reminders</span>
+                </label>
+                <label class="st-switch is-disabled">
+                  <input type="checkbox" disabled />
+                  <span class="st-switch-track"><span class="st-switch-thumb"></span></span>
+                  <span>Local-only mode (disabled)</span>
+                </label>
+              </div>
+              <pre id="code-f-switch" class="ds-code-drawer" hidden>&lt;label class="st-switch"&gt;
   &lt;input type="checkbox" checked /&gt;
   &lt;span class="st-switch-track"&gt;&lt;span class="st-switch-thumb"&gt;&lt;/span&gt;&lt;/span&gt;
-  &lt;span&gt;Auto-sync on tab focus&lt;/span&gt;
+  &lt;span&gt;Sync when tab regains focus&lt;/span&gt;
 &lt;/label&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 3. Callout / Alert Banners -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">03 · Callout Banners (<code>.st-callout</code>)</h4>
-                <p class="ds-specimen-sub">Future Note-Block callouts &amp; inline system banners</p>
+            <!-- Callout Banners -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Callouts (<code>.st-callout</code>)</h3>
+                  <p class="ds-specimen-sub">Inline info, warning, and confirmation banners</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-callout">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-callout">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="st-callout info">
-                <span class="st-callout-icon">i</span>
-                <div><p class="st-callout-title">Offline-First Note</p><p class="st-callout-body">Edits write to IndexedDB in &lt;1ms and coalesce automatically before cloud sync.</p></div>
+              <div class="ds-specimen-body">
+                <div class="st-callout info">
+                  <span class="st-callout-icon">i</span>
+                  <div><p class="st-callout-title">Offline storage</p><p class="st-callout-body">Edits save locally to IndexedDB first and queue for background sync.</p></div>
+                </div>
+                <div class="st-callout warning">
+                  <span class="st-callout-icon">!</span>
+                  <div><p class="st-callout-title">Overlapping schedule</p><p class="st-callout-body">Two blocks overlap between 2:00 PM and 2:30 PM.</p></div>
+                </div>
+                <div class="st-callout success">
+                  <span class="st-callout-icon">✓</span>
+                  <div><p class="st-callout-title">Backup exported</p><p class="st-callout-body">Saved 12 pages and 94 blocks to JSON.</p></div>
+                </div>
               </div>
-              <div class="st-callout warning">
-                <span class="st-callout-icon">!</span>
-                <div><p class="st-callout-title">Schedule Overlap Detected</p><p class="st-callout-body">Two time blocks overlap between 2:00 PM and 2:30 PM.</p></div>
-              </div>
-              <div class="st-callout success">
-                <span class="st-callout-icon">✓</span>
-                <div><p class="st-callout-title">Backup Verified</p><p class="st-callout-body">All 12 pages and 94 blocks passed schema integrity checks.</p></div>
-              </div>
-            </div>
-            <pre id="code-f-callout" class="ds-code-drawer" hidden>&lt;div class="st-callout info"&gt;
+              <pre id="code-f-callout" class="ds-code-drawer" hidden>&lt;div class="st-callout info"&gt;
   &lt;span class="st-callout-icon"&gt;i&lt;/span&gt;
   &lt;div&gt;
-    &lt;p class="st-callout-title"&gt;Offline-First Note&lt;/p&gt;
+    &lt;p class="st-callout-title"&gt;Offline storage&lt;/p&gt;
     &lt;p class="st-callout-body"&gt;...&lt;/p&gt;
   &lt;/div&gt;
 &lt;/div&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 4. Tag & Filter Chips -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">04 · Tag &amp; Filter Chips (<code>.st-chip</code>)</h4>
-                <p class="ds-specimen-sub">Future Knowledge tags &amp; multi-facet saved views</p>
+            <!-- Tag Chips -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Tag Chips (<code>.st-chip</code>)</h3>
+                  <p class="ds-specimen-sub">Toggleable filters and removable labels</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-chips">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-chips">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div id="demo-chips" class="st-chip-group">
-                <button type="button" class="st-chip" aria-pressed="true" data-chip-toggle>#design</button>
-                <button type="button" class="st-chip mint" aria-pressed="false" data-chip-toggle>#deep-work</button>
-                <button type="button" class="st-chip cyan" aria-pressed="false" data-chip-toggle>#roadmap</button>
-                <span class="st-chip lavender" data-removable-chip>
-                  #q4-launch
-                  <button type="button" class="st-chip-remove" aria-label="Remove #q4-launch tag">×</button>
-                </span>
-                <span class="st-chip" data-removable-chip>
-                  #offline
-                  <button type="button" class="st-chip-remove" aria-label="Remove #offline tag">×</button>
-                </span>
+              <div class="ds-specimen-body">
+                <div id="demo-chips" class="st-chip-group">
+                  <button type="button" class="st-chip" aria-pressed="true" data-chip-toggle>#design</button>
+                  <button type="button" class="st-chip mint" aria-pressed="false" data-chip-toggle>#deep-work</button>
+                  <button type="button" class="st-chip cyan" aria-pressed="false" data-chip-toggle>#roadmap</button>
+                  <span class="st-chip lavender" data-removable-chip>
+                    #q4-launch
+                    <button type="button" class="st-chip-remove" aria-label="Remove #q4-launch tag">×</button>
+                  </span>
+                  <span class="st-chip" data-removable-chip>
+                    #offline
+                    <button type="button" class="st-chip-remove" aria-label="Remove #offline tag">×</button>
+                  </span>
+                </div>
+                <div class="ds-row">
+                  <button id="reset-chips-btn" class="nb-button sm" type="button">Restore removed</button>
+                </div>
               </div>
-              <div class="ds-row">
-                <button id="reset-chips-btn" class="nb-button sm" type="button">Restore Removed Chips</button>
-              </div>
-            </div>
-            <pre id="code-f-chips" class="ds-code-drawer" hidden>&lt;button class="st-chip" aria-pressed="true"&gt;#design&lt;/button&gt;
+              <pre id="code-f-chips" class="ds-code-drawer" hidden>&lt;button class="st-chip" aria-pressed="true"&gt;#design&lt;/button&gt;
 &lt;span class="st-chip lavender"&gt;
   #q4-launch
   &lt;button class="st-chip-remove" aria-label="Remove"&gt;×&lt;/button&gt;
 &lt;/span&gt;</pre>
-          </div>
-
-          <!-- 5. Progress Meter & Stepper -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">05 · Progress Meter &amp; Stepper</h4>
-                <p class="ds-specimen-sub">Interactive slider + clickable onboarding / import stepper</p>
-              </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-progress">&lt;/&gt; Code</button>
             </div>
-            <div class="ds-specimen-body">
-              <div class="st-progress-wrap">
-                <div class="st-progress-meta">
-                  <span>Weekly Sprint Completion</span>
-                  <span id="progress-value-label">65%</span>
-                </div>
-                <div class="st-progress-track">
-                  <div id="progress-demo-fill" class="st-progress-fill" style="width:65%;"></div>
-                </div>
-                <input id="progress-slider" type="range" min="0" max="100" value="65" aria-label="Adjust progress percentage" />
-              </div>
 
-              <div class="st-stepper" data-stepper>
-                <button type="button" class="st-step done" data-step="1"><span class="st-step-num">✓</span> Workspace</button>
-                <span class="st-step-connector"></span>
-                <button type="button" class="st-step current" data-step="2"><span class="st-step-num">2</span> Templates</button>
-                <span class="st-step-connector"></span>
-                <button type="button" class="st-step" data-step="3"><span class="st-step-num">3</span> Cloud Sync</button>
+            <!-- Progress & Stepper -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Progress Bar &amp; Stepper</h3>
+                  <p class="ds-specimen-sub">Linear completion meter and multi-step flow</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-progress">Code</button>
               </div>
-            </div>
-            <pre id="code-f-progress" class="ds-code-drawer" hidden>&lt;div class="st-progress-track"&gt;
+              <div class="ds-specimen-body">
+                <div class="st-progress-wrap">
+                  <div class="st-progress-meta">
+                    <span>Weekly tasks</span>
+                    <span id="progress-value-label">65%</span>
+                  </div>
+                  <div class="st-progress-track">
+                    <div id="progress-demo-fill" class="st-progress-fill" style="width:65%;"></div>
+                  </div>
+                  <input id="progress-slider" type="range" min="0" max="100" value="65" aria-label="Adjust progress percentage" />
+                </div>
+
+                <div class="st-stepper" data-stepper>
+                  <button type="button" class="st-step done" data-step="1"><span class="st-step-num">✓</span> Workspace</button>
+                  <span class="st-step-connector"></span>
+                  <button type="button" class="st-step current" data-step="2"><span class="st-step-num">2</span> Templates</button>
+                  <span class="st-step-connector"></span>
+                  <button type="button" class="st-step" data-step="3"><span class="st-step-num">3</span> Cloud Sync</button>
+                </div>
+              </div>
+              <pre id="code-f-progress" class="ds-code-drawer" hidden>&lt;div class="st-progress-track"&gt;
   &lt;div class="st-progress-fill" style="width:65%"&gt;&lt;/div&gt;
 &lt;/div&gt;
 &lt;div class="st-stepper"&gt;
   &lt;button class="st-step done"&gt;&lt;span class="st-step-num"&gt;✓&lt;/span&gt; Workspace&lt;/button&gt;
   &lt;button class="st-step current"&gt;&lt;span class="st-step-num"&gt;2&lt;/span&gt; Templates&lt;/button&gt;
 &lt;/div&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 6. Accordion -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">06 · Accordion Stack (<code>.st-accordion</code>)</h4>
-                <p class="ds-specimen-sub">For collapsible note sections, archived groups &amp; help panels</p>
+            <!-- Accordion -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Accordion (<code>.st-accordion</code>)</h3>
+                  <p class="ds-specimen-sub">Collapsible sections for notes and archived drawers</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-accordion">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-accordion">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="st-accordion">
-                <div class="st-accordion-item">
-                  <button class="st-accordion-trigger" type="button" aria-expanded="true" data-accordion-trigger>
-                    <span>How does offline sync handle conflicts?</span>
-                    <span class="st-accordion-chevron">▾</span>
-                  </button>
-                  <div class="st-accordion-content">
-                    Pending local mutations always take precedence over incoming remote pulls; settled records resolve via Last-Write-Wins on <code>updated_at</code>.
+              <div class="ds-specimen-body">
+                <div class="st-accordion">
+                  <div class="st-accordion-item">
+                    <button class="st-accordion-trigger" type="button" aria-expanded="true" data-accordion-trigger>
+                      <span>How are sync conflicts handled?</span>
+                      <span class="st-accordion-chevron">▾</span>
+                    </button>
+                    <div class="st-accordion-content">
+                      Pending local edits stay ahead of incoming remote pulls. Settled records compare <code>updated_at</code> timestamps.
+                    </div>
+                  </div>
+                  <div class="st-accordion-item">
+                    <button class="st-accordion-trigger" type="button" aria-expanded="false" data-accordion-trigger>
+                      <span>How are recurring tasks stored?</span>
+                      <span class="st-accordion-chevron">▾</span>
+                    </button>
+                    <div class="st-accordion-content" hidden>
+                      Each rule is one <code>recurring_template</code> block. Completed, failed, and per-day subtask records are created only when interacted with.
+                    </div>
                   </div>
                 </div>
-                <div class="st-accordion-item">
-                  <button class="st-accordion-trigger" type="button" aria-expanded="false" data-accordion-trigger>
-                    <span>How are recurring occurrences stored?</span>
-                    <span class="st-accordion-chevron">▾</span>
-                  </button>
-                  <div class="st-accordion-content" hidden>
-                    Schedules live as a single <code>recurring_template</code> block; per-date interactions materialize deterministic <code>repeat_done_*</code>, <code>repeat_fail_*</code>, and <code>instance_*</code> blocks.
-                  </div>
-                </div>
               </div>
-            </div>
-            <pre id="code-f-accordion" class="ds-code-drawer" hidden>&lt;div class="st-accordion-item"&gt;
+              <pre id="code-f-accordion" class="ds-code-drawer" hidden>&lt;div class="st-accordion-item"&gt;
   &lt;button class="st-accordion-trigger" aria-expanded="false"&gt;
-    &lt;span&gt;Section Title&lt;/span&gt;
+    &lt;span&gt;Section title&lt;/span&gt;
     &lt;span class="st-accordion-chevron"&gt;▾&lt;/span&gt;
   &lt;/button&gt;
   &lt;div class="st-accordion-content" hidden&gt;...&lt;/div&gt;
 &lt;/div&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 7. Tooltip -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">07 · High-Contrast Tooltips (<code>.st-tooltip</code>)</h4>
-                <p class="ds-specimen-sub">Hover or keyboard-focus any trigger to inspect</p>
+            <!-- Tooltip -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Tooltips (<code>.st-tooltip</code>)</h3>
+                  <p class="ds-specimen-sub">Shown on pointer hover or keyboard focus</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-tooltip">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-tooltip">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="ds-row" style="padding-top:1.75rem;">
-                <span class="st-tooltip-wrap">
-                  <button class="nb-button primary" type="button">Hover / Focus me</button>
-                  <span class="st-tooltip-bubble" role="tooltip">Shortcut: Ctrl + K</span>
-                </span>
-                <span class="st-tooltip-wrap">
-                  <button class="icon-button" type="button" aria-label="Future tasks info">i</button>
-                  <span class="st-tooltip-bubble" role="tooltip">Future tasks excluded from rates</span>
-                </span>
+              <div class="ds-specimen-body">
+                <div class="ds-row" style="padding-top:1.75rem;">
+                  <span class="st-tooltip-wrap">
+                    <button class="nb-button primary" type="button">Hover or focus</button>
+                    <span class="st-tooltip-bubble" role="tooltip">Shortcut: Ctrl + K</span>
+                  </span>
+                  <span class="st-tooltip-wrap">
+                    <button class="icon-button" type="button" aria-label="Future tasks info">i</button>
+                    <span class="st-tooltip-bubble" role="tooltip">Future tasks excluded from rates</span>
+                  </span>
+                </div>
               </div>
-            </div>
-            <pre id="code-f-tooltip" class="ds-code-drawer" hidden>&lt;span class="st-tooltip-wrap"&gt;
-  &lt;button class="nb-button primary"&gt;Hover me&lt;/button&gt;
+              <pre id="code-f-tooltip" class="ds-code-drawer" hidden>&lt;span class="st-tooltip-wrap"&gt;
+  &lt;button class="nb-button primary"&gt;Hover or focus&lt;/button&gt;
   &lt;span class="st-tooltip-bubble" role="tooltip"&gt;Shortcut: Ctrl + K&lt;/span&gt;
 &lt;/span&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 8. Empty State & Skeleton Loader -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">08 · Empty State &amp; Skeleton Loader</h4>
-                <p class="ds-specimen-sub">Unified zero-data fallback &amp; initial sync shimmer</p>
+            <!-- Empty State & Skeleton -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Empty State &amp; Skeleton</h3>
+                  <p class="ds-specimen-sub">Zero-data placeholder and loading pulse</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-empty">Code</button>
               </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-empty">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="st-empty">
-                <span class="st-empty-icon">✦</span>
-                <h4>No saved views yet</h4>
-                <p>Save a priority + tag combination to pin a custom smart list to your sidebar.</p>
-                <button class="nb-button action sm" type="button" data-demo-toast="Created sample smart view">+ Create Smart View</button>
+              <div class="ds-specimen-body">
+                <div class="st-empty">
+                  <span class="st-empty-icon">+</span>
+                  <h4>No saved filters</h4>
+                  <p>Save a priority and tag combination to pin a quick view in the sidebar.</p>
+                  <button class="nb-button action sm" type="button" data-demo-toast="Saved filter created">New filter</button>
+                </div>
+                <div class="st-skeleton-card" aria-label="Loading placeholder">
+                  <div class="st-skeleton title"></div>
+                  <div class="st-skeleton"></div>
+                  <div class="st-skeleton short"></div>
+                </div>
               </div>
-              <div class="st-skeleton-card" aria-label="Loading placeholder">
-                <div class="st-skeleton title"></div>
-                <div class="st-skeleton"></div>
-                <div class="st-skeleton short"></div>
-              </div>
-            </div>
-            <pre id="code-f-empty" class="ds-code-drawer" hidden>&lt;div class="st-empty"&gt;
-  &lt;span class="st-empty-icon"&gt;✦&lt;/span&gt;
-  &lt;h4&gt;No saved views yet&lt;/h4&gt;
+              <pre id="code-f-empty" class="ds-code-drawer" hidden>&lt;div class="st-empty"&gt;
+  &lt;span class="st-empty-icon"&gt;+&lt;/span&gt;
+  &lt;h4&gt;No saved filters&lt;/h4&gt;
   &lt;p&gt;...&lt;/p&gt;
 &lt;/div&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 9. Calendar Time-Block Slots -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">09 · Calendar Time-Block Slot (<code>.st-timeblock</code>)</h4>
-                <p class="ds-specimen-sub">Future time-blocking planner cards with conflict warning state</p>
-              </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-timeblock">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="st-timeblock-stack">
-                <div class="st-timeblock">
-                  <span class="st-timeblock-time">09:00–10:30</span>
-                  <div>
-                    <p class="st-timeblock-title">Deep Work: Offline Sync Architecture</p>
-                    <p class="st-timeblock-meta">Engineering Page · 90m focus block</p>
-                  </div>
-                  <span class="st-pill priority-low">LOW</span>
+            <!-- Time Block -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Time Block (<code>.st-timeblock</code>)</h3>
+                  <p class="ds-specimen-sub">Scheduled time slots with overlap warning state</p>
                 </div>
-                <div class="st-timeblock conflict">
-                  <span class="st-timeblock-time">14:00–15:00</span>
-                  <div>
-                    <p class="st-timeblock-title">Design Review (Overlaps 14:30 Standup)</p>
-                    <p class="st-timeblock-meta">⚠ Conflict detected · Drag edge to resize</p>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-timeblock">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="st-timeblock-stack">
+                  <div class="st-timeblock">
+                    <span class="st-timeblock-time">09:00–10:30</span>
+                    <div>
+                      <p class="st-timeblock-title">Sync queue refactor</p>
+                      <p class="st-timeblock-meta">Engineering · 90m</p>
+                    </div>
+                    <span class="st-pill priority-low">LOW</span>
                   </div>
-                  <span class="st-pill priority-high">HIGH</span>
+                  <div class="st-timeblock conflict">
+                    <span class="st-timeblock-time">14:00–15:00</span>
+                    <div>
+                      <p class="st-timeblock-title">Design review</p>
+                      <p class="st-timeblock-meta">Overlaps 14:30 check-in</p>
+                    </div>
+                    <span class="st-pill priority-high">HIGH</span>
+                  </div>
                 </div>
               </div>
-            </div>
-            <pre id="code-f-timeblock" class="ds-code-drawer" hidden>&lt;div class="st-timeblock conflict"&gt;
+              <pre id="code-f-timeblock" class="ds-code-drawer" hidden>&lt;div class="st-timeblock conflict"&gt;
   &lt;span class="st-timeblock-time"&gt;14:00–15:00&lt;/span&gt;
   &lt;div&gt;
-    &lt;p class="st-timeblock-title"&gt;Design Review&lt;/p&gt;
-    &lt;p class="st-timeblock-meta"&gt;⚠ Conflict detected&lt;/p&gt;
+    &lt;p class="st-timeblock-title"&gt;Design review&lt;/p&gt;
+    &lt;p class="st-timeblock-meta"&gt;Overlaps 14:30 check-in&lt;/p&gt;
   &lt;/div&gt;
   &lt;span class="st-pill priority-high"&gt;HIGH&lt;/span&gt;
 &lt;/div&gt;</pre>
-          </div>
+            </div>
 
-          <!-- 10. Slash Command Menu -->
-          <div class="ds-specimen">
-            <div class="ds-specimen-head">
-              <div>
-                <h4 class="ds-specimen-title">10 · Inline Slash Menu (<code>.st-slash-menu</code>)</h4>
-                <p class="ds-specimen-sub">Interactive filterable <code>/</code> block insertion popover</p>
-              </div>
-              <button class="nb-button sm" type="button" data-toggle-code="code-f-slash">&lt;/&gt; Code</button>
-            </div>
-            <div class="ds-specimen-body">
-              <div class="st-slash-menu">
-                <div class="st-slash-search">
-                  <span class="kbd">/</span>
-                  <input id="slash-filter-input" type="text" placeholder="Filter block types (e.g. task, callout)..." aria-label="Filter slash commands" />
+            <!-- Slash Menu -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Slash Menu (<code>.st-slash-menu</code>)</h3>
+                  <p class="ds-specimen-sub">Filterable inline block picker triggered with <code>/</code></p>
                 </div>
-                <div id="slash-command-list" class="st-slash-list">
-                  <button type="button" class="st-slash-item is-highlighted" data-slash-item="task todo deadline" data-demo-toast="Inserted /task block">
-                    <span class="st-slash-badge" style="background:#21caff;">✓</span>
-                    <span><span class="st-slash-name">Task Block</span><span class="st-slash-desc">Actionable item with priority &amp; subtasks</span></span>
-                  </button>
-                  <button type="button" class="st-slash-item" data-slash-item="callout alert banner info" data-demo-toast="Inserted /callout block">
-                    <span class="st-slash-badge" style="background:#ffdc4a;">!</span>
-                    <span><span class="st-slash-name">Callout Banner</span><span class="st-slash-desc">Highlighted info, warning, or tip box</span></span>
-                  </button>
-                  <button type="button" class="st-slash-item" data-slash-item="checklist list progress" data-demo-toast="Inserted /checklist block">
-                    <span class="st-slash-badge" style="background:#2ef2a6;">☑</span>
-                    <span><span class="st-slash-name">Checklist</span><span class="st-slash-desc">Numbered list with live progress bar</span></span>
-                  </button>
-                  <button type="button" class="st-slash-item" data-slash-item="code snippet terminal" data-demo-toast="Inserted /code block">
-                    <span class="st-slash-badge" style="background:#c4a8ff;">&lt;/&gt;</span>
-                    <span><span class="st-slash-name">Code Snippet</span><span class="st-slash-desc">Terminal monospace editor</span></span>
-                  </button>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-slash">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="st-slash-menu">
+                  <div class="st-slash-search">
+                    <span class="kbd">/</span>
+                    <input id="slash-filter-input" type="text" placeholder="Filter block types..." aria-label="Filter slash commands" />
+                  </div>
+                  <div id="slash-command-list" class="st-slash-list">
+                    <button type="button" class="st-slash-item is-highlighted" data-slash-item="task todo deadline" data-demo-toast="Inserted /task">
+                      <span class="st-slash-badge" style="background:#21caff;">✓</span>
+                      <span><span class="st-slash-name">Task Block</span><span class="st-slash-desc">Task with priority, deadline, and subtasks</span></span>
+                    </button>
+                    <button type="button" class="st-slash-item" data-slash-item="callout alert banner info" data-demo-toast="Inserted /callout">
+                      <span class="st-slash-badge" style="background:#ffdc4a;">!</span>
+                      <span><span class="st-slash-name">Callout Banner</span><span class="st-slash-desc">Highlighted note or warning box</span></span>
+                    </button>
+                    <button type="button" class="st-slash-item" data-slash-item="checklist list progress" data-demo-toast="Inserted /checklist">
+                      <span class="st-slash-badge" style="background:#2ef2a6;">☑</span>
+                      <span><span class="st-slash-name">Checklist</span><span class="st-slash-desc">Numbered items with a progress bar</span></span>
+                    </button>
+                    <button type="button" class="st-slash-item" data-slash-item="code snippet terminal" data-demo-toast="Inserted /code">
+                      <span class="st-slash-badge" style="background:#c4a8ff;">&lt;/&gt;</span>
+                      <span><span class="st-slash-name">Code Block</span><span class="st-slash-desc">Monospace editor with language tag</span></span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <pre id="code-f-slash" class="ds-code-drawer" hidden>&lt;div class="st-slash-menu"&gt;
+              <pre id="code-f-slash" class="ds-code-drawer" hidden>&lt;div class="st-slash-menu"&gt;
   &lt;div class="st-slash-search"&gt;&lt;span class="kbd"&gt;/&lt;/span&gt;&lt;input /&gt;&lt;/div&gt;
   &lt;div class="st-slash-list"&gt;...&lt;/div&gt;
 &lt;/div&gt;</pre>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- ═══════════════════════════════════════════════════════════════
-           8. TOKENS & ADOPTION GUIDE
-           ═══════════════════════════════════════════════════════════════ -->
-      <section id="adoption" class="bento-card hover-static ds-section" data-section="adoption" data-keywords="adoption install usage css tokens json frontend integration">
-        <div class="ds-section-head">
-          <div>
-            <span class="ds-section-tag">Integration</span>
-            <h3>Adopting Stones DS in Frontend</h3>
-            <p class="ds-section-desc">Drop <code>tokens.css</code> and <code>future-components.css</code> straight into <code>frontend/src/styles/</code> with zero breaking changes to existing Tailwind v4 utilities.</p>
+        <!-- ── 10. Setup & Tokens ───────────────────────────────────────── -->
+        <section id="adoption" class="ds-section" data-section="adoption" data-keywords="adoption install usage css tokens json frontend integration setup">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Usage</span>
+            <h2>Setup &amp; Downloads</h2>
+            <p class="ds-section-desc">Import <code>tokens.css</code> and <code>future-components.css</code> inside <code>frontend/src/index.css</code>. Components are wrapped in <code>@layer components</code> so Tailwind v4 utilities keep full precedence.</p>
           </div>
-        </div>
 
-        <pre class="st-code-surface"><code>/* frontend/src/index.css */
+          <pre class="st-code-surface"><code>/* frontend/src/index.css */
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800;900&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 @import "tailwindcss";
 
-@import "./styles/tokens.css";            /* Unified semantic variables (light, dark, compact) */
+@import "./styles/tokens.css";
 @import "./styles/base.css";
 @import "./styles/components.css";
-@import "./styles/future-components.css"; /* Ready-to-use Tabs, Switch, Callout, Chips, Time-Block... */
+@import "./styles/future-components.css";
 @import "./styles/utilities.css";
 @import "./styles/animations.css";</code></pre>
 
-        <div class="ds-row" style="margin-top:1rem;">
-          <a class="nb-button primary" href="./tokens.json" download="stones-tokens.json">Download tokens.json</a>
-          <a class="nb-button" href="./tokens.css" download="stones-tokens.css">Download tokens.css</a>
-          <a class="nb-button action" href="./future-components.css" download="stones-future-components.css">Download future-components.css</a>
-        </div>
-      </section>
+          <div class="ds-row" style="margin-top:1.1rem;">
+            <a class="ds-ctrl-btn" href="./tokens.json" download="stones-tokens.json">Download tokens.json</a>
+            <a class="ds-ctrl-btn" href="./tokens.css" download="stones-tokens.css">Download tokens.css</a>
+            <a class="ds-ctrl-btn" href="./future-components.css" download="stones-future-components.css">Download future-components.css</a>
+          </div>
+        </section>
+
+        <footer class="ds-footer">
+          <span>Stones Design System · v1.0</span>
+          <div class="ds-row" style="gap:1rem;">
+            <a href="https://stones-drab.vercel.app" target="_blank" rel="noopener noreferrer">Stones App</a>
+            <a href="https://github.com/supernovaDS/stones" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+            <a href="./tokens.json" download="stones-tokens.json">tokens.json</a>
+          </div>
+        </footer>
+      </div>
     </main>
   </div>
 
-  <!-- ═══════════════════════════════════════════════════════════════════
-       LIVE INTERACTIVE MODAL DIALOG SPECIMEN
-       ═══════════════════════════════════════════════════════════════════ -->
+  <!-- ── Modal Preview ──────────────────────────────────────────────────── -->
   <div id="demo-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
     <div class="modal-card">
       <div class="ds-row" style="justify-content:space-between; margin-bottom:1rem;">
         <div>
-          <span class="st-pill priority-medium">MODAL SPECIMEN</span>
-          <h3 id="demo-modal-title" style="margin:0.45rem 0 0; font-size:1.45rem;">Stones Dialog Frame</h3>
+          <span class="st-pill priority-medium">DIALOG</span>
+          <h3 id="demo-modal-title" style="margin:0.45rem 0 0; font-size:1.35rem;">Edit Task Details</h3>
         </div>
-        <button class="icon-button" type="button" data-close-modal aria-label="Close modal">✕</button>
+        <button class="icon-button" type="button" data-close-modal aria-label="Close modal">
+          <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
-      <p style="margin:0 0 1rem; font-size:0.88rem; font-weight:600; color:var(--st-ink-secondary); line-height:1.6;">
-        Modals sit at the top of the elevation ladder with a <code>5px</code> border, <code>13px 13px 0</code> hard shadow (<code>8px</code> in Dark Mode), and a <code>160ms pop-in</code> slide. Press <span class="kbd">Esc</span> or click the backdrop to close.
+      <p class="ds-note-body" style="margin-bottom:1rem;">
+        Modals use a <code>5px</code> border, <code>13px</code> offset shadow (<code>8px</code> in dark mode), and a <code>160ms</code> entrance transition. Press <span class="kbd">Esc</span> or click outside to close.
       </p>
       <div style="display:grid; gap:0.75rem; margin-bottom:1.15rem;">
-        <input class="nb-input" type="text" value="Quarterly Design System Review" aria-label="Sample modal input" />
-        <textarea class="nb-textarea" aria-label="Sample modal notes">Verify dark-mode AA contrast across TaskListView and SettingsModal.</textarea>
+        <input class="nb-input" type="text" value="Quarterly planning notes" aria-label="Sample modal input" />
+        <textarea class="nb-textarea" aria-label="Sample modal notes">Check dark-mode contrast in TaskListView and SettingsModal.</textarea>
       </div>
       <div class="ds-row" style="justify-content:flex-end;">
         <button class="nb-button" type="button" data-close-modal>Cancel</button>
-        <button class="nb-button action" type="button" data-close-modal data-demo-toast="Saved modal changes!">Save Changes</button>
+        <button class="nb-button action" type="button" data-close-modal data-demo-toast="Saved changes">Save</button>
       </div>
     </div>
   </div>

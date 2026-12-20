@@ -6,12 +6,15 @@ const THEME_KEY = "stones-ds-theme";
 const DENSITY_KEY = "stones-ds-density";
 
 const SYNC_STATES = [
-  { key: "synced", label: "☁ Synced ↻", danger: false },
-  { key: "syncing", label: "◌ Syncing...", danger: false },
-  { key: "pending", label: "☁ 3 pending ↻", danger: false },
-  { key: "offline", label: "✕ Offline ↻", danger: false },
-  { key: "error", label: "⚠ Sync error (2) ↻", danger: true }
+  { key: "synced", label: "Synced", danger: false },
+  { key: "syncing", label: "Syncing...", danger: false },
+  { key: "pending", label: "3 pending", danger: false },
+  { key: "offline", label: "Offline", danger: false },
+  { key: "error", label: "Sync error (2)", danger: true }
 ];
+
+const SUN_ICON = '<svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+const MOON_ICON = '<svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
 
 const HEATMAP_MONTHS = [
   {
@@ -59,12 +62,12 @@ export function applyTheme(theme) {
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute("content", isDark ? "#08090b" : "#fff7e8");
+    metaTheme.setAttribute("content", isDark ? "#08090b" : "#faf7f2");
   }
 
   const toggleBtn = document.getElementById("theme-toggle-btn");
   if (toggleBtn) {
-    toggleBtn.textContent = isDark ? "☀ Light Mode" : "☾ Dark Mode";
+    toggleBtn.innerHTML = isDark ? `${SUN_ICON}<span>Light mode</span>` : `${MOON_ICON}<span>Dark mode</span>`;
     toggleBtn.setAttribute("aria-pressed", String(isDark));
   }
 
@@ -284,25 +287,37 @@ export function initDesignSystem() {
     });
   });
 
-  if (typeof IntersectionObserver !== "undefined") {
-    const observedSections = Array.from(document.querySelectorAll("section[data-section]"));
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const id = entry.target.dataset.section;
-            const matching = navLinks.find((l) => l.dataset.nav === id);
-            if (matching) {
-              setActiveNav(id, matching.textContent.trim());
-            }
-            break;
-          }
-        }
-      },
-      { rootMargin: "-20% 0px -65% 0px", threshold: 0.01 }
-    );
-    observedSections.forEach((sec) => observer.observe(sec));
-  }
+  const observedSections = Array.from(document.querySelectorAll("section[data-section]"));
+  let scrollSpyRaf = null;
+  const syncActiveSectionFromScroll = () => {
+    scrollSpyRaf = null;
+    const visible = observedSections.filter((sec) => !sec.hidden);
+    if (!visible.length) return;
+    const threshold = (topbar?.getBoundingClientRect?.().height || 60) + 48;
+    let activeSec = visible[0];
+    for (const sec of visible) {
+      const top = sec.getBoundingClientRect().top;
+      if (top <= threshold) {
+        activeSec = sec;
+      } else {
+        break;
+      }
+    }
+    const id = activeSec.dataset.section;
+    const matching = navLinks.find((l) => l.dataset.nav === id);
+    if (matching) {
+      setActiveNav(id, matching.textContent.trim());
+    }
+  };
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (scrollSpyRaf !== null) return;
+      scrollSpyRaf = window.requestAnimationFrame(syncActiveSectionFromScroll);
+    },
+    { passive: true }
+  );
 
   navFilter?.addEventListener("input", applyNavFilter);
   document.getElementById("clear-nav-filter-btn")?.addEventListener("click", () => {
@@ -330,11 +345,14 @@ export function initDesignSystem() {
 
   // 8. Code Snippet Drawers (click drawer to copy unless selecting text)
   document.querySelectorAll("[data-toggle-code]").forEach((btn) => {
+    btn.setAttribute("aria-expanded", "false");
     btn.addEventListener("click", () => {
       const target = document.getElementById(btn.dataset.toggleCode);
       if (!target) return;
       target.hidden = !target.hidden;
-      btn.classList.toggle("primary", !target.hidden);
+      const isOpen = !target.hidden;
+      btn.classList.toggle("is-active", isOpen);
+      btn.setAttribute("aria-expanded", String(isOpen));
     });
   });
   document.querySelectorAll(".ds-code-drawer").forEach((drawer) => {
@@ -356,7 +374,7 @@ export function initDesignSystem() {
 
   // 9. Demo Toast Buttons
   document.getElementById("hero-toast-btn")?.addEventListener("click", () => {
-    showToast("Stones Design System — Hard shadows, zero blur!");
+    showToast("Changes saved locally");
   });
   document.querySelectorAll("[data-demo-toast]").forEach((btn) => {
     btn.addEventListener("click", () => showToast(btn.dataset.demoToast, "success"));
@@ -375,7 +393,7 @@ export function initDesignSystem() {
     syncBtn.textContent = state.label;
     syncBtn.classList.toggle("danger", state.danger);
     if (syncCaption) {
-      syncCaption.textContent = `State ${syncIdx + 1}/${SYNC_STATES.length}: ${state.key}`;
+      syncCaption.textContent = `${syncIdx + 1}/${SYNC_STATES.length} · ${state.key}`;
     }
   });
 
