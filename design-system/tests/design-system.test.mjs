@@ -95,6 +95,9 @@ test("design-system/index.html local assets, internal anchors, and code toggles 
   for (const m of html.matchAll(/data-open-modal="([^"]+)"/g)) {
     assert.ok(ids.has(m[1]), `Missing modal target #${m[1]}`);
   }
+  for (const m of html.matchAll(/data-open-drawer="([^"]+)"/g)) {
+    assert.ok(ids.has(m[1]), `Missing drawer target #${m[1]}`);
+  }
   for (const m of html.matchAll(/data-tab-target="([^"]+)"/g)) {
     assert.ok(ids.has(m[1]), `Missing tab panel target #${m[1]}`);
   }
@@ -117,6 +120,9 @@ test("design-system CSS guards [hidden], chip specificity, Tailwind v4 layers, a
   assert.ok(futureCss.includes(".st-empty[hidden]"));
   assert.ok(futureCss.includes(".st-chip[hidden]"));
   assert.ok(futureCss.includes(".st-slash-item[hidden]"));
+  assert.ok(futureCss.includes(".st-drawer-backdrop[hidden]"));
+  assert.ok(futureCss.includes(".st-dropdown-menu[hidden]"));
+  assert.ok(futureCss.includes(".st-undo-bar[hidden]"));
   assert.ok(docsCss.includes(".ds-hero[hidden]"));
 
   // 2. .st-chip[aria-pressed="true"] must appear AFTER .st-chip.mint/.cyan so toggles visually apply
@@ -263,6 +269,110 @@ test("interactive design-system studio works end-to-end in JSDOM", async () => {
     const visibleSlash = [...doc.querySelectorAll("[data-slash-item]")].filter((el) => !el.hidden);
     assert.equal(visibleSlash.length, 1);
     assert.ok(visibleSlash[0].textContent.includes("Callout Banner"));
+
+    // Animated Component #11: Slide-Over Drawer opens and closes on Escape
+    const drawer = doc.getElementById("demo-drawer");
+    assert.equal(drawer.hidden, true);
+    doc.querySelector('[data-open-drawer="demo-drawer"]').click();
+    assert.equal(drawer.hidden, false);
+    doc.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape" }));
+    assert.equal(drawer.hidden, true);
+
+    // Animated Component #12: Dropdown Menu opens, updates label, and closes
+    const ddTrigger = doc.getElementById("demo-dropdown-trigger");
+    const ddMenu = doc.getElementById("demo-dropdown-menu");
+    assert.equal(ddMenu.hidden, true);
+    ddTrigger.click();
+    assert.equal(ddMenu.hidden, false);
+    doc.querySelector('[data-dropdown-value="Sort: Priority"]').click();
+    assert.equal(ddMenu.hidden, true);
+    assert.ok(ddTrigger.textContent.includes("Sort: Priority"));
+
+    // Animated Component #13: State button enters loading state on click
+    const stateBtn = doc.getElementById("demo-state-btn");
+    assert.equal(stateBtn.dataset.state, "idle");
+    stateBtn.click();
+    assert.equal(stateBtn.dataset.state, "loading");
+
+    // Animated Component #15: Countdown Undo Bar dismisses on Undo and restarts on trigger
+    const undoBar = doc.getElementById("demo-undo-bar");
+    doc.getElementById("undo-bar-action-btn").click();
+    assert.equal(undoBar.hidden, true);
+    doc.getElementById("trigger-undo-bar-btn").click();
+    assert.equal(undoBar.hidden, false);
+    assert.equal(undoBar.classList.contains("is-running"), true);
+
+    // Animated Component #16: Reorderable List moves items and re-indexes
+    const firstRowBefore = doc.querySelector("#demo-sortable-list .st-sortable-item");
+    assert.equal(firstRowBefore.dataset.sortItem, "outline");
+    firstRowBefore.querySelector('[data-move-dir="1"]').click();
+    const firstRowAfter = doc.querySelector("#demo-sortable-list .st-sortable-item");
+    assert.equal(firstRowAfter.dataset.sortItem, "sync");
+    assert.equal(firstRowAfter.querySelector(".st-sortable-idx").textContent, "1");
+
+    // Animated Component #17: Focus Timer Ring presets and Start/Pause toggle
+    const preset1m = doc.querySelector('[data-timer-preset="60"]');
+    preset1m.click();
+    assert.equal(doc.getElementById("timer-readout").textContent, "01:00");
+    const timerToggle = doc.getElementById("timer-toggle-btn");
+    timerToggle.click();
+    assert.equal(timerToggle.textContent, "Pause");
+    timerToggle.click();
+    assert.equal(timerToggle.textContent, "Start");
+
+    // Upgraded transitions: Toggle Squash, Skeleton Handoff, Origin-Aware right menu
+    const firstSwitchInput = doc.querySelector('.st-switch input[type="checkbox"]');
+    const firstSwitchLabel = firstSwitchInput.closest(".st-switch");
+    firstSwitchInput.checked = !firstSwitchInput.checked;
+    firstSwitchInput.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    assert.ok(
+      firstSwitchLabel.classList.contains("is-squashing-on") ||
+        firstSwitchLabel.classList.contains("is-squashing-off")
+    );
+
+    const handoffRoot = doc.getElementById("demo-handoff");
+    const handoffBtn = doc.getElementById("replay-handoff-btn");
+    assert.equal(handoffRoot.classList.contains("is-revealed"), false);
+    handoffBtn.click();
+    assert.equal(handoffRoot.classList.contains("is-revealed"), true);
+    assert.equal(handoffBtn.textContent, "Reset to skeleton");
+    handoffBtn.click();
+    assert.equal(handoffRoot.classList.contains("is-revealed"), false);
+
+    const actionsTrigger = doc.getElementById("demo-actions-trigger");
+    const actionsMenu = doc.getElementById("demo-actions-menu");
+    assert.equal(actionsMenu.hidden, true);
+    actionsTrigger.click();
+    assert.equal(actionsMenu.hidden, false);
+    assert.equal(actionsMenu.dataset.align, "right");
+    actionsMenu.querySelector(".st-dropdown-item").click();
+    assert.equal(actionsMenu.hidden, true);
+
+    // Animated Component #20: Button to Progress Morph enters running phase
+    const morphBtn = doc.getElementById("demo-morph-btn");
+    assert.equal(morphBtn.dataset.phase, "idle");
+    morphBtn.click();
+    assert.equal(morphBtn.dataset.phase, "running");
+
+    // Animated Component #21: Search Expand opens & closes cleanly
+    const searchExpand = doc.getElementById("demo-search-expand");
+    assert.equal(searchExpand.classList.contains("is-open"), false);
+    doc.getElementById("search-expand-trigger").click();
+    assert.equal(searchExpand.classList.contains("is-open"), true);
+    doc.getElementById("search-expand-close").click();
+    assert.equal(searchExpand.classList.contains("is-open"), false);
+
+    // Animated Component #22: Liquid Heart toggles aria-pressed and increments count
+    const heartBtn = doc.getElementById("demo-liquid-heart");
+    const heartCount = doc.getElementById("liquid-heart-count");
+    assert.equal(heartBtn.getAttribute("aria-pressed"), "false");
+    assert.equal(heartCount.textContent, "24");
+    heartBtn.click();
+    assert.equal(heartBtn.getAttribute("aria-pressed"), "true");
+    assert.equal(heartCount.textContent, "25");
+    heartBtn.click();
+    assert.equal(heartBtn.getAttribute("aria-pressed"), "false");
+    assert.equal(heartCount.textContent, "24");
 
     // Sidebar section search filter handles empty results, clear button & nav-link reset
     const navFilter = doc.getElementById("nav-filter");

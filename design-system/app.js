@@ -33,6 +33,20 @@ const HEATMAP_MONTHS = [
 
 let themeTransitionTimer = null;
 
+const scheduleFrame = (cb) =>
+  typeof window.requestAnimationFrame === "function"
+    ? window.requestAnimationFrame(cb)
+    : window.setTimeout(() => cb(performance.now()), 16);
+
+const cancelFrame = (id) => {
+  if (id === null || id === undefined) return;
+  if (typeof window.cancelAnimationFrame === "function") {
+    window.cancelAnimationFrame(id);
+  } else {
+    window.clearTimeout(id);
+  }
+};
+
 export function showToast(message, variant = "success") {
   const region = document.getElementById("toast-region");
   if (!region || !message) return;
@@ -314,7 +328,7 @@ export function initDesignSystem() {
     "scroll",
     () => {
       if (scrollSpyRaf !== null) return;
-      scrollSpyRaf = window.requestAnimationFrame(syncActiveSectionFromScroll);
+      scrollSpyRaf = scheduleFrame(syncActiveSectionFromScroll);
     },
     { passive: true }
   );
@@ -453,25 +467,79 @@ export function initDesignSystem() {
     });
   });
 
+  const closeAllDrawers = () => {
+    let closedAny = false;
+    document.querySelectorAll(".st-drawer-backdrop").forEach((d) => {
+      if (!d.hidden) {
+        d.hidden = true;
+        closedAny = true;
+      }
+    });
+    if (closedAny && lastModalTrigger && typeof lastModalTrigger.focus === "function") {
+      lastModalTrigger.focus();
+      lastModalTrigger = null;
+    }
+  };
+
+  const closeAllDropdowns = () => {
+    document.querySelectorAll("[data-dropdown]").forEach((root) => {
+      const trigger = root.querySelector(".st-dropdown-trigger");
+      const menu = root.querySelector(".st-dropdown-menu");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+      if (menu) menu.hidden = true;
+    });
+  };
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       closeAllModals();
+      closeAllDrawers();
+      closeAllDropdowns();
       setMobileSidebar(false);
     }
   });
 
-  // 13. Future Component #1: Tabs Bar (click + ArrowLeft/ArrowRight keyboard support)
+  // 13. Future Component #1: Tabs Bar with Elastic Pill Glide (leading edge first, trailing catches up)
   document.querySelectorAll("[data-tabs]").forEach((tabsRoot) => {
+    const tablist = tabsRoot.querySelector(".st-tablist");
+    const glider = tabsRoot.querySelector(".st-tab-glider");
     const tabs = Array.from(tabsRoot.querySelectorAll('[role="tab"]'));
     const panels = Array.from(tabsRoot.querySelectorAll('[role="tabpanel"]'));
+    let activeIdx = Math.max(
+      0,
+      tabs.findIndex((t) => t.getAttribute("aria-selected") === "true")
+    );
+
+    const syncGlider = (nextIdx, animate = true) => {
+      if (!tablist || !glider) return;
+      const tab = tabs[nextIdx];
+      if (!tab || tablist.clientWidth <= 0) return;
+
+      const left = tab.offsetLeft;
+      const right = Math.max(0, tablist.clientWidth - (tab.offsetLeft + tab.offsetWidth));
+
+      tablist.classList.remove("dir-left", "dir-right");
+      if (animate && nextIdx !== activeIdx) {
+        tablist.classList.add(nextIdx > activeIdx ? "dir-right" : "dir-left");
+      }
+      tablist.style.setProperty("--glider-left", `${left}px`);
+      tablist.style.setProperty("--glider-right", `${right}px`);
+      tablist.classList.add("has-glider");
+    };
 
     const activateTab = (tab) => {
+      const nextIdx = tabs.indexOf(tab);
       const targetId = tab.dataset.tabTarget;
       tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
       panels.forEach((p) => {
         p.hidden = p.id !== targetId;
       });
+      syncGlider(nextIdx, true);
+      activeIdx = nextIdx;
     };
+
+    syncGlider(activeIdx, false);
+    window.addEventListener("resize", () => syncGlider(activeIdx, false));
 
     tabs.forEach((tab, index) => {
       tab.addEventListener("click", () => activateTab(tab));
@@ -484,6 +552,48 @@ export function initDesignSystem() {
         nextTab.focus();
       });
     });
+  });
+
+  // 13B. Future Component #2: Toggle Switch Squash-and-Stretch
+  document.querySelectorAll(".st-switch").forEach((switchLabel) => {
+    const input = switchLabel.querySelector('input[type="checkbox"]');
+    let squashTimer = null;
+    input?.addEventListener("change", () => {
+      window.clearTimeout(squashTimer);
+      switchLabel.classList.remove("is-squashing-on", "is-squashing-off");
+      void switchLabel.offsetWidth;
+      switchLabel.classList.add(input.checked ? "is-squashing-on" : "is-squashing-off");
+      squashTimer = window.setTimeout(() => {
+        switchLabel.classList.remove("is-squashing-on", "is-squashing-off");
+      }, 290);
+    });
+  });
+
+  // 13C. Future Component #8B: Skeleton Handoff Shimmer Wipe
+  const handoffRoot = document.getElementById("demo-handoff");
+  const handoffBtn = document.getElementById("replay-handoff-btn");
+  let handoffSweepTimer = null;
+
+  handoffBtn?.addEventListener("click", () => {
+    if (!handoffRoot) return;
+    window.clearTimeout(handoffSweepTimer);
+
+    if (handoffRoot.classList.contains("is-revealed")) {
+      handoffRoot.classList.add("is-resetting");
+      handoffRoot.classList.remove("is-revealed", "is-sweeping");
+      void handoffRoot.offsetWidth;
+      handoffRoot.classList.remove("is-resetting");
+      handoffBtn.textContent = "Reveal content";
+      return;
+    }
+
+    handoffRoot.classList.remove("is-sweeping");
+    void handoffRoot.offsetWidth;
+    handoffRoot.classList.add("is-sweeping", "is-revealed");
+    handoffBtn.textContent = "Reset to skeleton";
+    handoffSweepTimer = window.setTimeout(() => {
+      handoffRoot.classList.remove("is-sweeping");
+    }, 740);
   });
 
   // 14. Future Component #4: Chips Toggle & Remove / Restore
@@ -564,7 +674,517 @@ export function initDesignSystem() {
     });
   });
 
-  // 18. Demo Heatmap
+  // 18. Animated Component #11: Slide-Over Drawer
+  document.querySelectorAll("[data-open-drawer]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const drawer = document.getElementById(btn.dataset.openDrawer);
+      if (drawer) {
+        lastModalTrigger = btn;
+        drawer.hidden = false;
+        const firstFocusable = drawer.querySelector("button, [href], input, select, textarea");
+        firstFocusable?.focus();
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-close-drawer]").forEach((btn) => {
+    btn.addEventListener("click", closeAllDrawers);
+  });
+
+  document.querySelectorAll(".st-drawer-backdrop").forEach((backdropEl) => {
+    backdropEl.addEventListener("click", (event) => {
+      if (event.target === backdropEl) closeAllDrawers();
+    });
+  });
+
+  // 19. Animated Component #12: Dropdown Menu
+  document.querySelectorAll("[data-dropdown]").forEach((root) => {
+    const trigger = root.querySelector(".st-dropdown-trigger");
+    const menu = root.querySelector(".st-dropdown-menu");
+    const labelEl = root.querySelector("[data-dropdown-label]");
+    const items = Array.from(root.querySelectorAll(".st-dropdown-item"));
+
+    trigger?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const willOpen = Boolean(menu?.hidden);
+      closeAllDropdowns();
+      if (menu && trigger) {
+        menu.hidden = !willOpen;
+        trigger.setAttribute("aria-expanded", String(willOpen));
+      }
+    });
+
+    items.forEach((item) => {
+      item.addEventListener("click", () => {
+        if (item.getAttribute("role") === "menuitemradio") {
+          items.forEach((el) => el.setAttribute("aria-checked", String(el === item)));
+        }
+        if (labelEl && item.dataset.dropdownValue) {
+          labelEl.textContent = item.dataset.dropdownValue;
+        }
+        closeAllDropdowns();
+        trigger?.focus();
+      });
+    });
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!event.target?.closest?.("[data-dropdown]")) {
+      closeAllDropdowns();
+    }
+  });
+
+  // 20. Animated Component #13: Morphing Multi-State Button
+  const stateBtn = document.getElementById("demo-state-btn");
+  const stateCaption = document.getElementById("state-btn-caption");
+  let stateTimers = [];
+  stateBtn?.addEventListener("click", () => {
+    if (stateBtn.dataset.state !== "idle") return;
+    stateTimers.forEach((t) => window.clearTimeout(t));
+    stateTimers = [];
+
+    stateBtn.dataset.state = "loading";
+    stateBtn.innerHTML = '<span class="st-spinner" aria-hidden="true"></span><span>Syncing...</span>';
+    if (stateCaption) stateCaption.textContent = "state: loading";
+
+    stateTimers.push(
+      window.setTimeout(() => {
+        stateBtn.dataset.state = "done";
+        stateBtn.innerHTML =
+          '<svg class="st-check-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Saved</span>';
+        if (stateCaption) stateCaption.textContent = "state: done";
+      }, 900)
+    );
+
+    stateTimers.push(
+      window.setTimeout(() => {
+        stateBtn.dataset.state = "idle";
+        stateBtn.textContent = "Sync workspace";
+        if (stateCaption) stateCaption.textContent = "Click to run sequence";
+      }, 2400)
+    );
+  });
+
+  // 21. Animated Component #14: Hold-to-Confirm Button (with smooth drain-back)
+  const holdBtn = document.getElementById("demo-hold-btn");
+  const holdCaption = document.getElementById("hold-btn-caption");
+  const HOLD_DURATION_MS = 900;
+  const DRAIN_DURATION_MS = 380;
+  let holdProgress = 0;
+  let isHolding = false;
+  let holdRaf = null;
+  let holdLastTs = 0;
+  let holdResetTimer = null;
+
+  const setHoldVisual = (val) => {
+    holdProgress = Math.max(0, Math.min(1, val));
+    holdBtn?.style.setProperty("--hold-progress", holdProgress.toFixed(4));
+  };
+
+  const stepHold = (now) => {
+    const dt = holdLastTs ? Math.min(64, now - holdLastTs) : 16;
+    holdLastTs = now;
+
+    if (isHolding) {
+      setHoldVisual(holdProgress + dt / HOLD_DURATION_MS);
+      if (holdProgress >= 1) {
+        isHolding = false;
+        holdRaf = null;
+        holdBtn?.classList.remove("is-holding");
+        holdBtn?.classList.add("is-confirmed");
+        const label = holdBtn?.querySelector(".st-hold-label");
+        if (label) label.textContent = "Recycle bin emptied";
+        if (holdCaption) holdCaption.textContent = "Confirmed";
+        showToast("Recycle bin emptied", "error");
+
+        window.clearTimeout(holdResetTimer);
+        holdResetTimer = window.setTimeout(() => {
+          holdBtn?.classList.remove("is-confirmed");
+          setHoldVisual(0);
+          if (label) label.textContent = "Hold to empty bin";
+          if (holdCaption) holdCaption.textContent = "Release early to cancel";
+        }, 1600);
+        return;
+      }
+      holdRaf = scheduleFrame(stepHold);
+    } else if (holdProgress > 0) {
+      setHoldVisual(holdProgress - dt / DRAIN_DURATION_MS);
+      if (holdProgress > 0) {
+        holdRaf = scheduleFrame(stepHold);
+      } else {
+        holdRaf = null;
+      }
+    } else {
+      holdRaf = null;
+    }
+  };
+
+  const startHold = () => {
+    if (!holdBtn || isHolding || holdBtn.classList.contains("is-confirmed")) return;
+    isHolding = true;
+    holdBtn.classList.add("is-holding");
+    if (holdCaption) holdCaption.textContent = "Holding...";
+    holdLastTs = performance.now();
+    if (holdRaf === null) {
+      holdRaf = scheduleFrame(stepHold);
+    }
+  };
+
+  const cancelHold = (showCancelMsg = false) => {
+    if (!isHolding) return;
+    isHolding = false;
+    holdBtn?.classList.remove("is-holding");
+    if (showCancelMsg && holdCaption) {
+      holdCaption.textContent = "Cancelled — draining back";
+    }
+    holdLastTs = performance.now();
+    if (holdRaf === null && holdProgress > 0) {
+      holdRaf = scheduleFrame(stepHold);
+    }
+  };
+
+  holdBtn?.addEventListener("pointerdown", (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    startHold();
+  });
+  holdBtn?.addEventListener("pointerup", () => cancelHold(true));
+  holdBtn?.addEventListener("pointerleave", () => cancelHold(true));
+  holdBtn?.addEventListener("pointercancel", () => cancelHold(false));
+  holdBtn?.addEventListener("blur", () => cancelHold(false));
+  holdBtn?.addEventListener("keydown", (event) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+      event.preventDefault();
+      startHold();
+    }
+  });
+  holdBtn?.addEventListener("keyup", (event) => {
+    if (event.key === " " || event.key === "Enter") {
+      cancelHold(true);
+    }
+  });
+
+  // 22. Animated Component #15: Countdown Undo Bar
+  const undoBar = document.getElementById("demo-undo-bar");
+  const triggerUndoBtn = document.getElementById("trigger-undo-bar-btn");
+  const undoActionBtn = document.getElementById("undo-bar-action-btn");
+  let undoTimer = null;
+
+  triggerUndoBtn?.addEventListener("click", () => {
+    if (!undoBar) return;
+    window.clearTimeout(undoTimer);
+    undoBar.hidden = false;
+    undoBar.classList.remove("is-running");
+    void undoBar.offsetWidth;
+    undoBar.classList.add("is-running");
+    undoTimer = window.setTimeout(() => {
+      undoBar.hidden = true;
+      undoBar.classList.remove("is-running");
+    }, 5000);
+  });
+
+  undoActionBtn?.addEventListener("click", () => {
+    window.clearTimeout(undoTimer);
+    if (undoBar) {
+      undoBar.hidden = true;
+      undoBar.classList.remove("is-running");
+    }
+    showToast('Restored "Sprint Notes"');
+  });
+
+  // 23. Animated Component #16: FLIP-Animated Reorderable List
+  const sortableList = document.getElementById("demo-sortable-list");
+  const refreshSortableIndices = () => {
+    if (!sortableList) return;
+    const rows = Array.from(sortableList.querySelectorAll(".st-sortable-item"));
+    rows.forEach((row, idx) => {
+      const badge = row.querySelector(".st-sortable-idx");
+      if (badge) badge.textContent = String(idx + 1);
+      const upBtn = row.querySelector('[data-move-dir="-1"]');
+      const downBtn = row.querySelector('[data-move-dir="1"]');
+      if (upBtn) upBtn.disabled = idx === 0;
+      if (downBtn) downBtn.disabled = idx === rows.length - 1;
+    });
+  };
+  refreshSortableIndices();
+
+  sortableList?.addEventListener("click", (event) => {
+    const moveBtn = event.target?.closest?.("[data-move-dir]");
+    if (!moveBtn) return;
+    const item = moveBtn.closest(".st-sortable-item");
+    if (!item) return;
+    const dir = Number(moveBtn.dataset.moveDir);
+    const sibling = dir < 0 ? item.previousElementSibling : item.nextElementSibling;
+    if (!sibling) return;
+
+    const rows = Array.from(sortableList.querySelectorAll(".st-sortable-item"));
+    const beforeTops = new Map(rows.map((r) => [r, r.getBoundingClientRect().top]));
+
+    if (dir < 0) {
+      sortableList.insertBefore(item, sibling);
+    } else {
+      sortableList.insertBefore(sibling, item);
+    }
+    refreshSortableIndices();
+
+    rows.forEach((r) => {
+      const deltaY = (beforeTops.get(r) ?? 0) - r.getBoundingClientRect().top;
+      if (deltaY !== 0) {
+        r.style.transition = "none";
+        r.style.transform = `translateY(${deltaY}px)`;
+        void r.offsetHeight;
+        r.style.transition = "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)";
+        r.style.transform = "translateY(0)";
+      }
+    });
+
+    item.classList.remove("just-moved");
+    void item.offsetWidth;
+    item.classList.add("just-moved");
+  });
+
+  // 24. Animated Component #17: Focus Timer Ring
+  const timerRoot = document.getElementById("demo-timer");
+  const timerCircle = document.getElementById("timer-progress-circle");
+  const timerReadout = document.getElementById("timer-readout");
+  const timerToggleBtn = document.getElementById("timer-toggle-btn");
+  const timerResetBtn = document.getElementById("timer-reset-btn");
+  const timerPresetBtns = Array.from(document.querySelectorAll("[data-timer-preset]"));
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
+  let timerTotalSec = 1500;
+  let timerRemainingSec = 1500;
+  let timerInterval = null;
+
+  const renderTimer = () => {
+    const mins = Math.floor(timerRemainingSec / 60);
+    const secs = timerRemainingSec % 60;
+    if (timerReadout) {
+      timerReadout.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+    if (timerCircle) {
+      const fraction = timerTotalSec > 0 ? timerRemainingSec / timerTotalSec : 0;
+      timerCircle.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - fraction));
+    }
+  };
+
+  const stopTimer = () => {
+    if (timerInterval !== null) {
+      window.clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    timerRoot?.classList.remove("is-running");
+    if (timerToggleBtn) timerToggleBtn.textContent = "Start";
+  };
+
+  timerToggleBtn?.addEventListener("click", () => {
+    if (timerInterval !== null) {
+      stopTimer();
+      return;
+    }
+    if (timerRemainingSec <= 0) {
+      timerRemainingSec = timerTotalSec;
+    }
+    timerRoot?.classList.add("is-running");
+    timerToggleBtn.textContent = "Pause";
+    timerInterval = window.setInterval(() => {
+      timerRemainingSec -= 1;
+      renderTimer();
+      if (timerRemainingSec <= 0) {
+        stopTimer();
+        showToast("Focus session complete");
+      }
+    }, 1000);
+  });
+
+  timerResetBtn?.addEventListener("click", () => {
+    stopTimer();
+    timerRemainingSec = timerTotalSec;
+    renderTimer();
+  });
+
+  timerPresetBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextSec = Number(btn.dataset.timerPreset) || 1500;
+      stopTimer();
+      timerTotalSec = nextSec;
+      timerRemainingSec = nextSec;
+      timerPresetBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderTimer();
+    });
+  });
+  renderTimer();
+
+  // 25. Animated Component #18: Eased Stat Counters
+  const counterEls = Array.from(document.querySelectorAll("[data-count-target]"));
+  const replayCountersBtn = document.getElementById("replay-counters-btn");
+
+  const runCounterAnimation = () => {
+    const duration = 650;
+    const start = performance.now();
+    counterEls.forEach((el) => el.closest(".st-counter-card")?.classList.remove("is-complete"));
+
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      counterEls.forEach((el) => {
+        const target = Number(el.dataset.countTarget) || 0;
+        const suffix = el.dataset.countSuffix || "";
+        el.textContent = `${Math.round(target * eased)}${suffix}`;
+      });
+      if (progress < 1) {
+        scheduleFrame(step);
+      } else {
+        counterEls.forEach((el) => el.closest(".st-counter-card")?.classList.add("is-complete"));
+      }
+    };
+    scheduleFrame(step);
+  };
+
+  replayCountersBtn?.addEventListener("click", runCounterAnimation);
+
+  // 26. Animated Component #19: Magnetic Button
+  document.querySelectorAll("[data-magnetic]").forEach((btn) => {
+    const label = btn.querySelector(".st-magnetic-label");
+    btn.addEventListener("pointermove", (event) => {
+      const rect = btn.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+      btn.classList.add("is-tracking");
+      btn.style.transform = `translate(${(nx * 9).toFixed(2)}px, ${(ny * 6).toFixed(2)}px)`;
+      if (label) {
+        label.style.transform = `translate(${(nx * 5).toFixed(2)}px, ${(ny * 3.5).toFixed(2)}px)`;
+      }
+    });
+    const resetMagnet = () => {
+      btn.classList.remove("is-tracking");
+      btn.style.transform = "";
+      if (label) label.style.transform = "";
+    };
+    btn.addEventListener("pointerleave", resetMagnet);
+    btn.addEventListener("blur", resetMagnet);
+  });
+
+  // 27. Animated Component #20: Button to Progress Morph
+  const morphWrap = document.getElementById("demo-morph-wrap");
+  const morphBtn = document.getElementById("demo-morph-btn");
+  const morphFill = document.getElementById("demo-morph-fill");
+  const morphText = document.getElementById("demo-morph-text");
+  const morphPct = document.getElementById("demo-morph-pct");
+  const MORPH_IDLE_HTML = morphText ? morphText.innerHTML : "";
+  let morphRaf = null;
+  let morphResetTimer = null;
+
+  morphBtn?.addEventListener("click", () => {
+    if (morphBtn.dataset.phase !== "idle") return;
+    cancelFrame(morphRaf);
+    window.clearTimeout(morphResetTimer);
+
+    morphBtn.dataset.phase = "running";
+    morphWrap?.classList.add("is-running");
+    if (morphFill) morphFill.style.transform = "scaleX(0)";
+    if (morphPct) morphPct.textContent = "0%";
+
+    const duration = 1450;
+    const start = performance.now();
+
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      // Slight organic deceleration toward 100%
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      if (morphFill) morphFill.style.transform = `scaleX(${eased.toFixed(4)})`;
+      if (morphPct) morphPct.textContent = `${Math.round(eased * 100)}%`;
+
+      if (t < 1) {
+        morphRaf = scheduleFrame(tick);
+      } else {
+        morphRaf = null;
+        morphWrap?.classList.remove("is-running");
+        morphBtn.dataset.phase = "done";
+        if (morphText) {
+          morphText.innerHTML =
+            '<svg class="st-check-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Uploaded</span>';
+        }
+        morphResetTimer = window.setTimeout(() => {
+          morphBtn.dataset.phase = "idle";
+          if (morphFill) morphFill.style.transform = "scaleX(0)";
+          if (morphText) morphText.innerHTML = MORPH_IDLE_HTML;
+        }, 1500);
+      }
+    };
+    morphRaf = scheduleFrame(tick);
+  });
+
+  // 28. Animated Component #21: Search Expand
+  const searchExpand = document.getElementById("demo-search-expand");
+  const searchExpandTrigger = document.getElementById("search-expand-trigger");
+  const searchExpandInput = document.getElementById("search-expand-input");
+  const searchExpandClose = document.getElementById("search-expand-close");
+
+  const setSearchExpanded = (open) => {
+    if (!searchExpand) return;
+    searchExpand.classList.toggle("is-open", open);
+    searchExpandTrigger?.setAttribute("aria-expanded", String(open));
+    if (open) {
+      window.setTimeout(() => searchExpandInput?.focus(), 60);
+    }
+  };
+
+  searchExpandTrigger?.addEventListener("click", () => {
+    const isOpen = searchExpand?.classList.contains("is-open");
+    if (isOpen) {
+      searchExpandInput?.focus();
+    } else {
+      setSearchExpanded(true);
+    }
+  });
+
+  searchExpandClose?.addEventListener("click", () => {
+    if (searchExpandInput) searchExpandInput.value = "";
+    setSearchExpanded(false);
+    searchExpandTrigger?.focus();
+  });
+
+  searchExpandInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      searchExpandInput.value = "";
+      setSearchExpanded(false);
+      searchExpandTrigger?.focus();
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    if (
+      searchExpand?.classList.contains("is-open") &&
+      !searchExpand.contains(event.target) &&
+      !searchExpandInput?.value.trim()
+    ) {
+      setSearchExpanded(false);
+    }
+  });
+
+  // 29. Animated Component #22: Liquid Heart
+  const heartBtn = document.getElementById("demo-liquid-heart");
+  const heartCount = document.getElementById("liquid-heart-count");
+  let heartPopTimer = null;
+  heartBtn?.addEventListener("click", () => {
+    const liked = heartBtn.getAttribute("aria-pressed") !== "true";
+    heartBtn.setAttribute("aria-pressed", String(liked));
+    if (heartCount) {
+      heartCount.textContent = String(liked ? 25 : 24);
+    }
+    window.clearTimeout(heartPopTimer);
+    heartBtn.classList.remove("is-popping");
+    if (liked) {
+      void heartBtn.offsetWidth;
+      heartBtn.classList.add("is-popping");
+      heartPopTimer = window.setTimeout(() => {
+        heartBtn.classList.remove("is-popping");
+      }, 300);
+    }
+  });
+
+  // 30. Demo Heatmap
   renderDemoHeatmap();
 }
 

@@ -82,7 +82,7 @@ Stones now ships with a dedicated, standalone **Design System & Component Studio
 
 - **Foundations**: Exact Light & Dark Mode color palettes, **Space Grotesk** + **Inter** typography scale, `2px–5px` border ladder, zero-blur hard offset shadows (`xs` → `xl`), hover/press motion physics, and responsive breakpoints (`1440px` → `400px`).
 - **Live v1.0 Primitives**: Interactive buttons, inputs, checkboxes, priority pills, sync indicator cycler, calendar day cells, contribution heatmap cluster, context menu, modals, and toasts.
-- **Future Design Choices & 10 Ready-to-Adopt Components**: Unified `--st-*` semantic token contract, Compact density mode preview, WCAG AA dark-mode contrast audit, and 10 drop-in Neo-Brutalist components (**Tabs**, **Toggle Switch**, **Callout Banners**, **Tag Chips**, **Progress & Stepper**, **Accordion**, **Tooltips**, **Empty/Skeleton States**, **Calendar Time-Blocks**, and **Slash Command Menu**).
+- **Future Design Choices & 22 Ready-to-Adopt Components**: Unified `--st-*` semantic token contract, Compact density mode preview, WCAG AA dark-mode contrast audit, and 22 drop-in Neo-Brutalist components (**Tabs** with elastic pill glide, **Toggle Switch** with squash-and-stretch, **Callout Banners**, **Tag Chips**, **Progress & Stepper**, **Accordion**, **Tooltips**, **Empty State & Skeleton Handoff**, **Calendar Time-Blocks**, **Slash Command Menu**, **Slide-Over Drawer**, **Origin-Aware Menu**, **Morphing State Button**, **Hold-to-Confirm Button**, **Undo Countdown Bar**, **FLIP Reorderable List**, **Focus Timer Ring**, **Animated Counters & Live Pulse**, **Magnetic Button**, **Button-to-Progress Morph**, **Search Expand**, and **Liquid Heart**).
 
 | Role | Light Mode | Dark Mode | Usage |
 | :--- | :--- | :--- | :--- |
@@ -237,7 +237,7 @@ stones/
 │   ├── index.html               # Interactive documentation studio & component playground
 │   ├── tokens.css / tokens.json # Unified semantic CSS variables & W3C-style tokens
 │   ├── components.css           # Production v1.0 core primitives
-│   ├── future-components.css    # 10 ready-to-adopt v1.1+ Neo-Brutalist components
+│   ├── future-components.css    # 22 ready-to-adopt static & animated Neo-Brutalist components
 │   ├── docs.css / app.js        # Studio chrome & interactive runtime
 │   ├── tests/                   # Token parity & JSDOM end-to-end verification tests
 │   └── README.md                # Design System documentation
@@ -272,7 +272,7 @@ stones/
 
 ## Documentation
 
-- **[Stones Design System](https://supernovads.github.io/stones/)** ([`design-system/README.md`](design-system/README.md)) — Visual tokens, live primitives, future design choices & 10 future components.
+- **[Stones Design System](https://supernovads.github.io/stones/)** ([`design-system/README.md`](design-system/README.md)) — Visual tokens, live primitives, future design choices & 22 static/animated components.
 - **[Backend Reference](backend/README.md)** — Companion Express 4 health & security middleware service.
 - **[Engineering Worklog](worklog.md)** — Chronological log of architectural upgrades, UX polish, and bug fixes.
 

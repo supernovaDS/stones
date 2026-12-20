@@ -83,6 +83,7 @@
           <div class="ds-nav-list">
             <a class="ds-nav-link" href="#future-choices" data-nav="future-choices">Design Direction</a>
             <a class="ds-nav-link" href="#future-components" data-nav="future-components">Upcoming Components</a>
+            <a class="ds-nav-link" href="#animated-components" data-nav="animated-components">Animated Components</a>
             <a class="ds-nav-link" href="#adoption" data-nav="adoption">Setup &amp; Tokens</a>
           </div>
         </div>
@@ -1054,13 +1055,14 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
               <div class="ds-specimen-head">
                 <div>
                   <h3 class="ds-specimen-title">Tabs (<code>.st-tabs</code>)</h3>
-                  <p class="ds-specimen-sub">Supports click and Left/Right arrow navigation</p>
+                  <p class="ds-specimen-sub">Elastic pill glide (leading edge moves first) with arrow-key navigation</p>
                 </div>
                 <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-tabs">Code</button>
               </div>
               <div class="ds-specimen-body">
                 <div class="st-tabs" data-tabs>
                   <div class="st-tablist" role="tablist" aria-label="Workspace tabs">
+                    <span class="st-tab-glider" aria-hidden="true"></span>
                     <button class="st-tab" role="tab" aria-selected="true" data-tab-target="tab-overview" type="button">Overview</button>
                     <button class="st-tab" role="tab" aria-selected="false" data-tab-target="tab-activity" type="button">Activity</button>
                     <button class="st-tab" role="tab" aria-selected="false" data-tab-target="tab-backlinks" type="button">Backlinks</button>
@@ -1090,7 +1092,7 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
               <div class="ds-specimen-head">
                 <div>
                   <h3 class="ds-specimen-title">Toggle Switch (<code>.st-switch</code>)</h3>
-                  <p class="ds-specimen-sub">For settings preferences and notification options</p>
+                  <p class="ds-specimen-sub">Squash-and-stretch thumb slide for settings and preferences</p>
                 </div>
                 <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-switch">Code</button>
               </div>
@@ -1293,8 +1295,8 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
             <div class="ds-specimen">
               <div class="ds-specimen-head">
                 <div>
-                  <h3 class="ds-specimen-title">Empty State &amp; Skeleton</h3>
-                  <p class="ds-specimen-sub">Zero-data placeholder and loading pulse</p>
+                  <h3 class="ds-specimen-title">Empty State &amp; Skeleton Handoff</h3>
+                  <p class="ds-specimen-sub">Zero-data fallback and shimmer-to-content wipe reveal</p>
                 </div>
                 <button class="ds-ctrl-btn" type="button" data-toggle-code="code-f-empty">Code</button>
               </div>
@@ -1305,16 +1307,31 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
                   <p>Save a priority and tag combination to pin a quick view in the sidebar.</p>
                   <button class="nb-button action sm" type="button" data-demo-toast="Saved filter created">New filter</button>
                 </div>
-                <div class="st-skeleton-card" aria-label="Loading placeholder">
-                  <div class="st-skeleton title"></div>
-                  <div class="st-skeleton"></div>
-                  <div class="st-skeleton short"></div>
+                <div id="demo-handoff" class="st-handoff" aria-label="Skeleton handoff preview">
+                  <div class="st-handoff-skeleton" aria-hidden="true">
+                    <div class="st-skeleton title"></div>
+                    <div class="st-skeleton"></div>
+                    <div class="st-skeleton short"></div>
+                  </div>
+                  <div class="st-handoff-content">
+                    <div class="ds-row" style="justify-content:space-between;">
+                      <strong style="font-size:0.88rem;">Q4 Workspace Cleanup</strong>
+                      <span class="st-pill priority-low">READY</span>
+                    </div>
+                    <p style="margin:0; font-size:0.78rem; font-weight:600; color:var(--st-ink-secondary);">
+                      12 tasks synced from IndexedDB · 0 conflicts
+                    </p>
+                  </div>
+                  <div class="st-handoff-beam" aria-hidden="true"></div>
+                </div>
+                <div class="ds-row">
+                  <button id="replay-handoff-btn" class="nb-button sm" type="button">Reveal content</button>
                 </div>
               </div>
-              <pre id="code-f-empty" class="ds-code-drawer" hidden>&lt;div class="st-empty"&gt;
-  &lt;span class="st-empty-icon"&gt;+&lt;/span&gt;
-  &lt;h4&gt;No saved filters&lt;/h4&gt;
-  &lt;p&gt;...&lt;/p&gt;
+              <pre id="code-f-empty" class="ds-code-drawer" hidden>&lt;div class="st-handoff is-revealed"&gt;
+  &lt;div class="st-handoff-skeleton"&gt;...&lt;/div&gt;
+  &lt;div class="st-handoff-content"&gt;...&lt;/div&gt;
+  &lt;div class="st-handoff-beam"&gt;&lt;/div&gt;
 &lt;/div&gt;</pre>
             </div>
 
@@ -1400,6 +1417,421 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
           </div>
         </section>
 
+        <!-- ── 9B. Animated Components ──────────────────────────────────── -->
+        <section id="animated-components" class="ds-section" data-section="animated-components" data-keywords="animated motion drawer slideover dropdown origin menu state button spinner hold confirm undo timer countdown sortable reorder list pomodoro counter pulse magnetic progress morph search expand liquid heart">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">Roadmap · Motion &amp; State</span>
+            <h2>Animated Components</h2>
+            <p class="ds-section-desc">Interactive patterns with tactile motion: slide-in drawers, origin-aware menus, magnetic buttons, button-to-progress morphing, expanding search, hold-to-confirm safety buttons, liquid fill states, and FLIP list reordering. All motion respects <code>prefers-reduced-motion</code>.</p>
+          </div>
+
+          <div class="ds-grid-2">
+            <!-- 11. Slide-Over Drawer -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Slide-Over Drawer (<code>.st-drawer</code>)</h3>
+                  <p class="ds-specimen-sub">Right-anchored panel for inspectors, history, and backlinks</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-drawer">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <p class="ds-note-body">Slides in from the right edge with a backdrop fade, keyboard focus management, and <code>Esc</code> dismissal.</p>
+                <div class="ds-row">
+                  <button class="nb-button primary" type="button" data-open-drawer="demo-drawer">Open Drawer</button>
+                </div>
+              </div>
+              <pre id="code-a-drawer" class="ds-code-drawer" hidden>&lt;div id="demo-drawer" class="st-drawer-backdrop" hidden role="dialog"&gt;
+  &lt;aside class="st-drawer"&gt;
+    &lt;div class="st-drawer-head"&gt;...&lt;/div&gt;
+    &lt;div class="st-drawer-body"&gt;...&lt;/div&gt;
+    &lt;div class="st-drawer-foot"&gt;...&lt;/div&gt;
+  &lt;/aside&gt;
+&lt;/div&gt;</pre>
+            </div>
+
+            <!-- 12. Origin-Aware Dropdown Menu -->
+            <div class="ds-specimen allow-overflow">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Origin-Aware Menu (<code>.st-dropdown</code>)</h3>
+                  <p class="ds-specimen-sub">Scales directly out of the clicked left or right trigger anchor</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-dropdown">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row" style="justify-content:space-between; min-height:3rem;">
+                  <div class="st-dropdown" data-dropdown>
+                    <button id="demo-dropdown-trigger" class="nb-button st-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+                      <span data-dropdown-label>Sort: Scheduled</span>
+                      <span class="st-dropdown-chevron" aria-hidden="true">
+                        <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                      </span>
+                    </button>
+                    <div id="demo-dropdown-menu" class="st-dropdown-menu" role="menu" hidden>
+                      <button type="button" class="st-dropdown-item" role="menuitemradio" aria-checked="true" data-dropdown-value="Sort: Scheduled">
+                        <span>Date scheduled</span>
+                        <span class="st-dropdown-check">✓</span>
+                      </button>
+                      <button type="button" class="st-dropdown-item" role="menuitemradio" aria-checked="false" data-dropdown-value="Sort: Priority">
+                        <span>Priority</span>
+                        <span class="st-dropdown-check">✓</span>
+                      </button>
+                      <button type="button" class="st-dropdown-item" role="menuitemradio" aria-checked="false" data-dropdown-value="Sort: Completed">
+                        <span>Date completed</span>
+                        <span class="st-dropdown-check">✓</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="st-dropdown" data-dropdown>
+                    <button id="demo-actions-trigger" class="icon-button st-dropdown-trigger" style="min-width:0;" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More page actions" title="More actions">
+                      <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+                    </button>
+                    <div id="demo-actions-menu" class="st-dropdown-menu" data-align="right" role="menu" hidden>
+                      <button type="button" class="st-dropdown-item" role="menuitem" data-demo-toast="Renamed page">Rename</button>
+                      <button type="button" class="st-dropdown-item" role="menuitem" data-demo-toast="Duplicated page">Duplicate</button>
+                      <button type="button" class="st-dropdown-item" role="menuitem" data-demo-toast="Link copied">Share link</button>
+                      <button type="button" class="st-dropdown-item danger" role="menuitem" data-demo-toast-error="Moved to Recycle Bin">Delete</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <pre id="code-a-dropdown" class="ds-code-drawer" hidden>&lt;div class="st-dropdown" data-dropdown&gt;
+  &lt;button class="icon-button st-dropdown-trigger" aria-expanded="false"&gt;...&lt;/button&gt;
+  &lt;div class="st-dropdown-menu" data-align="right" role="menu" hidden&gt;...&lt;/div&gt;
+&lt;/div&gt;</pre>
+            </div>
+
+            <!-- 13. Morphing Multi-State Button -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">State Button (<code>.st-state-btn</code>)</h3>
+                  <p class="ds-specimen-sub">Transitions through idle, loading spinner, and animated checkmark</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-statebtn">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <button id="demo-state-btn" class="nb-button primary st-state-btn" type="button" data-state="idle">
+                    Sync workspace
+                  </button>
+                  <span id="state-btn-caption" style="font-family:var(--st-font-mono); font-size:0.75rem; color:var(--st-ink-muted);">Click to run sequence</span>
+                </div>
+              </div>
+              <pre id="code-a-statebtn" class="ds-code-drawer" hidden>&lt;button class="nb-button primary st-state-btn" data-state="idle"&gt;
+  Sync workspace
+&lt;/button&gt;</pre>
+            </div>
+
+            <!-- 14. Hold-to-Confirm Button -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Hold-to-Confirm (<code>.st-hold-btn</code>)</h3>
+                  <p class="ds-specimen-sub">Hold 0.9s to confirm; releasing early smoothly drains fill back</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-hold">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <button id="demo-hold-btn" class="nb-button st-hold-btn" type="button" aria-label="Hold to empty recycle bin">
+                    <span class="st-hold-fill" aria-hidden="true"></span>
+                    <span class="st-hold-label">Hold to empty bin</span>
+                  </button>
+                  <span id="hold-btn-caption" style="font-family:var(--st-font-mono); font-size:0.75rem; color:var(--st-ink-muted);">Release early to cancel</span>
+                </div>
+              </div>
+              <pre id="code-a-hold" class="ds-code-drawer" hidden>&lt;button class="nb-button st-hold-btn"&gt;
+  &lt;span class="st-hold-fill" aria-hidden="true"&gt;&lt;/span&gt;
+  &lt;span class="st-hold-label"&gt;Hold to empty bin&lt;/span&gt;
+&lt;/button&gt;</pre>
+            </div>
+
+            <!-- 15. Countdown Undo Bar -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Undo Countdown Bar (<code>.st-undo-bar</code>)</h3>
+                  <p class="ds-specimen-sub">Timed confirmation strip with draining progress track</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-undo">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <button id="trigger-undo-bar-btn" class="nb-button danger sm" type="button">Delete sample page</button>
+                </div>
+                <div id="demo-undo-bar" class="st-undo-bar" role="status">
+                  <span class="st-undo-text">Moved "Sprint Notes" to Recycle Bin</span>
+                  <button id="undo-bar-action-btn" class="st-undo-action" type="button">Undo</button>
+                  <div class="st-undo-timer" aria-hidden="true"></div>
+                </div>
+              </div>
+              <pre id="code-a-undo" class="ds-code-drawer" hidden>&lt;div class="st-undo-bar is-running" role="status"&gt;
+  &lt;span class="st-undo-text"&gt;Moved "Sprint Notes" to Recycle Bin&lt;/span&gt;
+  &lt;button class="st-undo-action"&gt;Undo&lt;/button&gt;
+  &lt;div class="st-undo-timer"&gt;&lt;/div&gt;
+&lt;/div&gt;</pre>
+            </div>
+
+            <!-- 16. Animated Reorderable List -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Reorderable List (<code>.st-sortable-list</code>)</h3>
+                  <p class="ds-specimen-sub">FLIP-animated item movement for blocks and subtasks</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-sortable">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div id="demo-sortable-list" class="st-sortable-list">
+                  <div class="st-sortable-item" data-sort-item="outline">
+                    <div class="st-sortable-left">
+                      <span class="st-sortable-idx">1</span>
+                      <span class="st-sortable-title">Draft architecture notes</span>
+                    </div>
+                    <div class="st-sortable-controls">
+                      <button type="button" class="icon-button" data-move-dir="-1" aria-label="Move up" title="Move up">
+                        <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      </button>
+                      <button type="button" class="icon-button" data-move-dir="1" aria-label="Move down" title="Move down">
+                        <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="st-sortable-item" data-sort-item="sync">
+                    <div class="st-sortable-left">
+                      <span class="st-sortable-idx">2</span>
+                      <span class="st-sortable-title">Review sync queue tests</span>
+                    </div>
+                    <div class="st-sortable-controls">
+                      <button type="button" class="icon-button" data-move-dir="-1" aria-label="Move up" title="Move up">
+                        <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      </button>
+                      <button type="button" class="icon-button" data-move-dir="1" aria-label="Move down" title="Move down">
+                        <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="st-sortable-item" data-sort-item="release">
+                    <div class="st-sortable-left">
+                      <span class="st-sortable-idx">3</span>
+                      <span class="st-sortable-title">Tag release build</span>
+                    </div>
+                    <div class="st-sortable-controls">
+                      <button type="button" class="icon-button" data-move-dir="-1" aria-label="Move up" title="Move up">
+                        <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      </button>
+                      <button type="button" class="icon-button" data-move-dir="1" aria-label="Move down" title="Move down">
+                        <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <pre id="code-a-sortable" class="ds-code-drawer" hidden>&lt;div class="st-sortable-list"&gt;
+  &lt;div class="st-sortable-item"&gt;...&lt;/div&gt;
+&lt;/div&gt;</pre>
+            </div>
+
+            <!-- 17. Focus Timer Ring -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Focus Timer Ring (<code>.st-timer</code>)</h3>
+                  <p class="ds-specimen-sub">Animated SVG progress ring with live countdown controls</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-timer">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div id="demo-timer" class="st-timer">
+                  <div class="st-timer-ring-wrap">
+                    <svg class="st-timer-svg" viewBox="0 0 100 100" aria-hidden="true">
+                      <circle class="st-timer-track" cx="50" cy="50" r="42" />
+                      <circle id="timer-progress-circle" class="st-timer-progress" cx="50" cy="50" r="42" stroke-dasharray="263.89" stroke-dashoffset="0" />
+                    </svg>
+                    <span id="timer-readout" class="st-timer-readout">25:00</span>
+                  </div>
+                  <div class="st-timer-meta">
+                    <div class="ds-row" style="gap:0.4rem;">
+                      <button id="timer-toggle-btn" class="nb-button primary sm" type="button">Start</button>
+                      <button id="timer-reset-btn" class="nb-button sm" type="button">Reset</button>
+                    </div>
+                    <div class="ds-row" style="gap:0.35rem;">
+                      <button type="button" class="st-day-pill" data-timer-preset="60" aria-pressed="false">1m</button>
+                      <button type="button" class="st-day-pill" data-timer-preset="300" aria-pressed="false">5m</button>
+                      <button type="button" class="st-day-pill" data-timer-preset="1500" aria-pressed="true">25m</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <pre id="code-a-timer" class="ds-code-drawer" hidden>&lt;div class="st-timer"&gt;
+  &lt;div class="st-timer-ring-wrap"&gt;
+    &lt;svg class="st-timer-svg" viewBox="0 0 100 100"&gt;
+      &lt;circle class="st-timer-track" cx="50" cy="50" r="42" /&gt;
+      &lt;circle class="st-timer-progress" cx="50" cy="50" r="42" /&gt;
+    &lt;/svg&gt;
+    &lt;span class="st-timer-readout"&gt;25:00&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</pre>
+            </div>
+
+            <!-- 18. Animated Counter & Live Status Pulse -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Stat Counter &amp; Live Pulse (<code>.st-pulse-dot</code>)</h3>
+                  <p class="ds-specimen-sub">Eased count-up numbers and blocky live status indicator</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-counter">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="st-counter-grid">
+                  <div class="st-counter-card">
+                    <p class="st-counter-label">Tasks Completed</p>
+                    <p class="st-counter-value" data-count-target="142" data-count-suffix="">142</p>
+                  </div>
+                  <div class="st-counter-card">
+                    <p class="st-counter-label">Completion Rate</p>
+                    <p class="st-counter-value" data-count-target="87" data-count-suffix="%">87%</p>
+                  </div>
+                </div>
+                <div class="ds-row" style="justify-content:space-between;">
+                  <div class="ds-row" style="gap:0.5rem;">
+                    <span class="st-live-pill"><span class="st-pulse-dot" aria-hidden="true"></span>Sync connected</span>
+                    <span class="st-live-pill"><span class="st-pulse-dot amber" aria-hidden="true"></span>2 queued</span>
+                  </div>
+                  <button id="replay-counters-btn" class="nb-button sm" type="button">Replay</button>
+                </div>
+              </div>
+              <pre id="code-a-counter" class="ds-code-drawer" hidden>&lt;span class="st-live-pill"&gt;
+  &lt;span class="st-pulse-dot"&gt;&lt;/span&gt;Sync connected
+&lt;/span&gt;</pre>
+            </div>
+
+            <!-- 19. Magnetic Button -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Magnetic Button (<code>.st-magnetic-btn</code>)</h3>
+                  <p class="ds-specimen-sub">Button leans toward cursor while inner label pulls slightly further</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-magnetic">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row" style="padding:0.45rem 0;">
+                  <button class="nb-button primary st-magnetic-btn" type="button" data-magnetic data-demo-toast="Magnetic button clicked">
+                    <span class="st-magnetic-label">New workspace</span>
+                  </button>
+                  <button class="nb-button action st-magnetic-btn" type="button" data-magnetic data-demo-toast="Export started">
+                    <span class="st-magnetic-label">Export JSON</span>
+                  </button>
+                </div>
+              </div>
+              <pre id="code-a-magnetic" class="ds-code-drawer" hidden>&lt;button class="nb-button primary st-magnetic-btn" data-magnetic&gt;
+  &lt;span class="st-magnetic-label"&gt;New workspace&lt;/span&gt;
+&lt;/button&gt;</pre>
+            </div>
+
+            <!-- 20. Button to Progress Morph -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Button to Progress (<code>.st-morph-shell</code>)</h3>
+                  <p class="ds-specimen-sub">Button morphs into a live progress bar, then returns cleanly</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-morph">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div id="demo-morph-wrap" class="st-morph-wrap">
+                  <button id="demo-morph-btn" class="st-morph-shell" type="button" data-phase="idle">
+                    <span id="demo-morph-fill" class="st-morph-fill" aria-hidden="true"></span>
+                    <span id="demo-morph-text" class="st-morph-text">
+                      <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                      <span>Upload backup</span>
+                    </span>
+                  </button>
+                  <span id="demo-morph-pct" class="st-morph-pct" aria-live="polite">0%</span>
+                </div>
+              </div>
+              <pre id="code-a-morph" class="ds-code-drawer" hidden>&lt;div class="st-morph-wrap"&gt;
+  &lt;button class="st-morph-shell" data-phase="idle"&gt;
+    &lt;span class="st-morph-fill"&gt;&lt;/span&gt;
+    &lt;span class="st-morph-text"&gt;Upload backup&lt;/span&gt;
+  &lt;/button&gt;
+  &lt;span class="st-morph-pct"&gt;0%&lt;/span&gt;
+&lt;/div&gt;</pre>
+            </div>
+
+            <!-- 21. Search Expand -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Search Expand (<code>.st-search-expand</code>)</h3>
+                  <p class="ds-specimen-sub">Compact icon button unrolls into a text field on click</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-search">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <div id="demo-search-expand" class="st-search-expand">
+                    <button id="search-expand-trigger" class="st-search-expand-btn" type="button" aria-label="Expand search" aria-expanded="false">
+                      <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </button>
+                    <input id="search-expand-input" class="st-search-expand-input" type="text" placeholder="Search pages or blocks..." aria-label="Search workspace" />
+                    <button id="search-expand-close" class="st-search-expand-clear" type="button" aria-label="Close search">
+                      <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <pre id="code-a-search" class="ds-code-drawer" hidden>&lt;div class="st-search-expand"&gt;
+  &lt;button class="st-search-expand-btn" aria-expanded="false"&gt;...&lt;/button&gt;
+  &lt;input class="st-search-expand-input" placeholder="Search..." /&gt;
+  &lt;button class="st-search-expand-clear" aria-label="Close"&gt;×&lt;/button&gt;
+&lt;/div&gt;</pre>
+            </div>
+
+            <!-- 22. Liquid Heart -->
+            <div class="ds-specimen">
+              <div class="ds-specimen-head">
+                <div>
+                  <h3 class="ds-specimen-title">Liquid Heart (<code>.st-liquid-heart</code>)</h3>
+                  <p class="ds-specimen-sub">Fills upward with sloshing coral waves, then settles solid</p>
+                </div>
+                <button class="ds-ctrl-btn" type="button" data-toggle-code="code-a-heart">Code</button>
+              </div>
+              <div class="ds-specimen-body">
+                <div class="ds-row">
+                  <button id="demo-liquid-heart" class="st-liquid-heart" type="button" aria-pressed="false" aria-label="Favorite page">
+                    <svg class="st-heart-svg" viewBox="0 0 64 64" aria-hidden="true">
+                      <defs>
+                        <clipPath id="st-heart-clip">
+                          <path d="M32 55.5C32 55.5 7 39.8 7 21.5C7 13.4 13.3 7 21.2 7C26.1 7 30.2 9.5 32 13.2C33.8 9.5 37.9 7 42.8 7C50.7 7 57 13.4 57 21.5C57 39.8 32 55.5 32 55.5Z" />
+                        </clipPath>
+                      </defs>
+                      <g clip-path="url(#st-heart-clip)">
+                        <g class="st-heart-liquid-rise">
+                          <path class="st-heart-wave-back" d="M0 14 Q16 5 32 14 T64 14 T96 14 T128 14 L128 74 L0 74 Z" />
+                          <path class="st-heart-wave-front" d="M0 16 Q16 24 32 16 T64 16 T96 16 T128 16 L128 74 L0 74 Z" />
+                        </g>
+                      </g>
+                      <path class="st-heart-outline" d="M32 55.5C32 55.5 7 39.8 7 21.5C7 13.4 13.3 7 21.2 7C26.1 7 30.2 9.5 32 13.2C33.8 9.5 37.9 7 42.8 7C50.7 7 57 13.4 57 21.5C57 39.8 32 55.5 32 55.5Z" />
+                    </svg>
+                    <span>Pin favorite</span>
+                    <span id="liquid-heart-count" class="st-heart-count">24</span>
+                  </button>
+                </div>
+              </div>
+              <pre id="code-a-heart" class="ds-code-drawer" hidden>&lt;button class="st-liquid-heart" aria-pressed="false"&gt;
+  &lt;svg class="st-heart-svg" viewBox="0 0 64 64"&gt;...&lt;/svg&gt;
+  &lt;span&gt;Pin favorite&lt;/span&gt;
+&lt;/button&gt;</pre>
+            </div>
+          </div>
+        </section>
+
         <!-- ── 10. Setup & Tokens ───────────────────────────────────────── -->
         <section id="adoption" class="ds-section" data-section="adoption" data-keywords="adoption install usage css tokens json frontend integration setup">
           <div class="ds-section-head">
@@ -1463,6 +1895,52 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
         <button class="nb-button action" type="button" data-close-modal data-demo-toast="Saved changes">Save</button>
       </div>
     </div>
+  </div>
+
+  <!-- ── Slide-Over Drawer Preview ─────────────────────────────────────── -->
+  <div id="demo-drawer" class="st-drawer-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="demo-drawer-title">
+    <aside class="st-drawer">
+      <div class="st-drawer-head">
+        <div>
+          <span class="st-pill info">DRAWER</span>
+          <h3 id="demo-drawer-title" style="margin:0.4rem 0 0; font-size:1.2rem;">Page Activity</h3>
+        </div>
+        <button class="icon-button" type="button" data-close-drawer aria-label="Close drawer">
+          <svg class="ds-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="st-drawer-body">
+        <div class="st-callout info">
+          <span class="st-callout-icon">i</span>
+          <div>
+            <p class="st-callout-title">Synced 2 minutes ago</p>
+            <p class="st-callout-body">All local edits on this page match the latest cloud revision.</p>
+          </div>
+        </div>
+        <div class="st-timeblock-stack">
+          <div class="st-timeblock">
+            <span class="st-timeblock-time">10:42</span>
+            <div>
+              <p class="st-timeblock-title">Updated checklist items</p>
+              <p class="st-timeblock-meta">3 of 4 subtasks completed</p>
+            </div>
+            <span class="st-badge">Local</span>
+          </div>
+          <div class="st-timeblock">
+            <span class="st-timeblock-time">09:15</span>
+            <div>
+              <p class="st-timeblock-title">Archived old meeting notes</p>
+              <p class="st-timeblock-meta">Available in Archived Blocks</p>
+            </div>
+            <span class="st-badge yellow">Sync</span>
+          </div>
+        </div>
+      </div>
+      <div class="st-drawer-foot">
+        <button class="nb-button" type="button" data-close-drawer>Close</button>
+        <button class="nb-button action" type="button" data-close-drawer data-demo-toast="Activity exported">Export log</button>
+      </div>
+    </aside>
   </div>
 
   <script type="module" src="./app.js"></script>

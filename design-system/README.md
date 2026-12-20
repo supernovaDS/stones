@@ -12,7 +12,7 @@ Design tokens, component reference, and upcoming UI patterns for [Stones](https:
 | [`tokens.css`](tokens.css) | Shared CSS variables for light mode, dark mode, and compact density |
 | [`tokens.json`](tokens.json) | Machine-readable token definitions |
 | [`components.css`](components.css) | Current v1.0 UI primitives (buttons, inputs, checkboxes, cards, modals, menus, toasts) |
-| [`future-components.css`](future-components.css) | 10 additional components wrapped in `@layer components` for Tailwind CSS v4 compatibility |
+| [`future-components.css`](future-components.css) | 22 additional components (static and animated) wrapped in `@layer components` for Tailwind CSS v4 compatibility |
 | [`docs.css`](docs.css) | Documentation site layout stylesheet |
 | [`app.js`](app.js) | Client-side interactions for search, theme/density toggles, copy buttons, and live previews |
 | [`assets/stones_logo_2.png`](assets/stones_logo_2.png) | Brand icon and favicon |
