@@ -1,6 +1,6 @@
 /* ==========================================================================
    STONES DESIGN SYSTEM — FUTURE COMPONENTS LIBRARY (v1.1+ Proposals)
-   10 drop-in Neo-Brutalist components built strictly consistent with Stones'
+   22 drop-in Neo-Brutalist components built strictly consistent with Stones'
    current borders, hard offset shadows, warm parchment / obsidian surfaces,
    and Space Grotesk + Inter visual hierarchy.
    Wrapped in @layer components for zero-conflict Tailwind CSS v4 adoption.
@@ -9,6 +9,111 @@
 @keyframes st-shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+@keyframes st-thumb-squash-on {
+  0% { width: 1.05rem; transform: translateX(0); }
+  42% { width: 1.58rem; transform: translateX(0.42rem); }
+  100% { width: 1.05rem; transform: translateX(1.32rem); }
+}
+
+@keyframes st-thumb-squash-off {
+  0% { width: 1.05rem; transform: translateX(1.32rem); }
+  42% { width: 1.58rem; transform: translateX(0.32rem); }
+  100% { width: 1.05rem; transform: translateX(0); }
+}
+
+@keyframes st-handoff-beam {
+  0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateX(420%) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes st-origin-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes st-wave-slosh-a {
+  from { transform: translateX(0); }
+  to { transform: translateX(-64px); }
+}
+
+@keyframes st-wave-slosh-b {
+  from { transform: translateX(-64px); }
+  to { transform: translateX(0); }
+}
+
+@keyframes st-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes st-pop-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes st-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes st-check-draw {
+  from { stroke-dashoffset: 26; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes st-bump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.04) translate(-1px, -1px); }
+  100% { transform: scale(1); }
+}
+
+@keyframes st-undo-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes st-pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  75%, 100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes st-flash-moved {
+  0% { background-color: var(--st-accent-primary); }
+  100% { background-color: var(--st-surface-raised); }
 }
 
 @layer components {
@@ -20,6 +125,7 @@
 }
 
 .st-tablist {
+  position: relative;
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.45rem;
@@ -32,7 +138,40 @@
   max-width: 100%;
 }
 
+.st-tab-glider {
+  position: absolute;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  left: var(--glider-left, 0.35rem);
+  right: var(--glider-right, 0.35rem);
+  border: 2px solid var(--st-border);
+  border-radius: 6px;
+  background: var(--st-accent-primary);
+  box-shadow: var(--st-shadow-xs);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+}
+
+.st-tablist.has-glider .st-tab-glider {
+  opacity: 1;
+}
+
+.st-tablist.has-glider.dir-right .st-tab-glider {
+  transition:
+    right 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 260ms cubic-bezier(0.22, 1, 0.36, 1) 55ms;
+}
+
+.st-tablist.has-glider.dir-left .st-tab-glider {
+  transition:
+    left 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    right 260ms cubic-bezier(0.22, 1, 0.36, 1) 55ms;
+}
+
 .st-tab {
+  position: relative;
+  z-index: 1;
   border: 2px solid transparent;
   border-radius: 6px;
   background: transparent;
@@ -40,7 +179,7 @@
   padding: 0.45rem 0.9rem;
   font-size: 0.82rem;
   font-weight: 900;
-  transition: transform 110ms ease, background-color 140ms ease, border-color 140ms ease;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
 .st-tab:hover:not([aria-selected="true"]) {
@@ -53,7 +192,12 @@
   color: var(--st-accent-primary-ink);
   border-color: var(--st-border);
   box-shadow: var(--st-shadow-xs);
-  transform: translate(-1px, -1px);
+}
+
+.st-tablist.has-glider .st-tab[aria-selected="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .st-tabpanel {
@@ -116,7 +260,17 @@
   border: 2px solid var(--st-border);
   background: var(--st-surface-raised);
   box-shadow: 1.5px 1.5px 0 var(--st-shadow-color);
-  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition:
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-switch:not(.is-disabled):active .st-switch-thumb {
+  width: 1.42rem;
+}
+
+.st-switch:not(.is-disabled):active input:checked + .st-switch-track .st-switch-thumb {
+  transform: translateX(0.95rem);
 }
 
 .st-switch input:checked + .st-switch-track {
@@ -125,6 +279,14 @@
 
 .st-switch input:checked + .st-switch-track .st-switch-thumb {
   transform: translateX(1.32rem);
+}
+
+.st-switch.is-squashing-on .st-switch-thumb {
+  animation: st-thumb-squash-on 270ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-switch.is-squashing-off .st-switch-thumb {
+  animation: st-thumb-squash-off 270ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .st-switch input:focus-visible + .st-switch-track {
@@ -519,6 +681,75 @@
 .st-skeleton.title { height: 1.25rem; width: 58%; }
 .st-skeleton.short { width: 38%; }
 
+/* Skeleton Handoff (shimmer beam reveals rendered content directly) */
+.st-handoff {
+  position: relative;
+  overflow: hidden;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-sm);
+}
+
+.st-handoff-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem;
+}
+
+.st-handoff-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 1rem;
+  background: var(--st-surface-raised);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-handoff.is-revealed .st-handoff-content {
+  clip-path: inset(0 0% 0 0);
+}
+
+.st-handoff.is-resetting .st-handoff-content {
+  transition: none;
+  clip-path: inset(0 100% 0 0);
+}
+
+.st-handoff-beam {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 28%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 220, 74, 0.52) 50%,
+    transparent 100%
+  );
+  z-index: 2;
+}
+
+.dark .st-handoff-beam {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(46, 242, 166, 0.28) 50%,
+    transparent 100%
+  );
+}
+
+.st-handoff.is-sweeping .st-handoff-beam {
+  animation: st-handoff-beam 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* ── 9. Calendar Time-Block Slot (.st-timeblock) ─────────────────────────── */
 .st-timeblock-stack {
   display: flex;
@@ -667,5 +898,828 @@
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--st-ink-secondary);
+}
+
+/* ── 11. Slide-Over Drawer (.st-drawer) ──────────────────────────────────── */
+.st-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: flex-end;
+  background: var(--st-backdrop);
+  animation: fade-in 160ms ease;
+}
+
+.st-drawer-backdrop[hidden] {
+  display: none;
+}
+
+.st-drawer {
+  width: min(420px, 92vw);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  border-left: var(--st-bw-modal) solid var(--st-border);
+  background: var(--st-surface);
+  box-shadow: -10px 0 0 var(--st-shadow-color);
+  animation: st-drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 3px solid var(--st-border);
+  background: var(--st-surface-raised);
+}
+
+.st-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.st-drawer-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.95rem 1.25rem;
+  border-top: 3px solid var(--st-border);
+  background: var(--st-surface-raised);
+}
+
+/* ── 12. Animated Dropdown Menu (.st-dropdown) ───────────────────────────── */
+.st-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.st-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 11.5rem;
+}
+
+.st-dropdown-chevron {
+  display: inline-flex;
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-dropdown-trigger[aria-expanded="true"] .st-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.st-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: 18rem;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.38rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-menu);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-md);
+  transform-origin: top left;
+  animation: st-origin-pop 185ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-dropdown-menu[data-align="right"] {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
+}
+
+.st-dropdown-menu[hidden] {
+  display: none;
+}
+
+.st-dropdown-item.danger {
+  color: #dc2626;
+}
+
+.dark .st-dropdown-item.danger {
+  color: #f87171;
+}
+
+.st-dropdown-item.danger:hover {
+  background: var(--st-accent-danger);
+  color: var(--st-accent-danger-ink);
+}
+
+.st-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--st-ink);
+  padding: 0.48rem 0.68rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: left;
+  transition: transform 100ms ease, background-color 110ms ease, border-color 110ms ease;
+}
+
+.st-dropdown-item:hover {
+  background: var(--st-surface-selected);
+  border-color: var(--st-border);
+  transform: translateX(2px);
+}
+
+.st-dropdown-item[aria-checked="true"] {
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  border-color: var(--st-border);
+}
+
+.st-dropdown-check {
+  font-size: 0.78rem;
+  font-weight: 900;
+  opacity: 0;
+}
+
+.st-dropdown-item[aria-checked="true"] .st-dropdown-check {
+  opacity: 1;
+}
+
+/* ── 13. Morphing Multi-State Button (.st-state-btn) ─────────────────────── */
+.st-state-btn {
+  position: relative;
+  min-width: 10.5rem;
+  overflow: hidden;
+}
+
+.st-state-btn[data-state="loading"] {
+  background: var(--st-surface-focus);
+  color: var(--st-ink-strong);
+  pointer-events: none;
+}
+
+.st-state-btn[data-state="done"] {
+  background: var(--st-accent-action);
+  color: var(--st-accent-action-ink);
+  animation: st-bump 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.st-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid var(--st-border);
+  border-top-color: transparent;
+  border-radius: 3px;
+  animation: spin 650ms linear infinite;
+  flex-shrink: 0;
+}
+
+.dark .st-spinner {
+  border-color: var(--st-ink);
+  border-top-color: transparent;
+}
+
+.st-check-svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.st-check-svg polyline {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 0;
+  animation: st-check-draw 260ms ease forwards;
+}
+
+/* ── 14. Hold-to-Confirm Button (.st-hold-btn) ───────────────────────────── */
+.st-hold-btn {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  min-width: 12.5rem;
+  background: var(--st-surface-raised);
+  color: var(--st-ink-strong);
+}
+
+.st-hold-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--st-accent-danger);
+  transform-origin: left center;
+  transform: scaleX(var(--hold-progress, 0));
+  z-index: 0;
+  will-change: transform;
+}
+
+.st-hold-btn.is-confirmed {
+  background: var(--st-accent-danger);
+  color: var(--st-accent-danger-ink);
+  animation: st-bump 220ms ease;
+}
+
+.st-hold-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.st-hold-btn.is-holding .st-hold-label {
+  color: var(--st-accent-danger-ink);
+}
+
+/* ── 15. Countdown Undo Bar (.st-undo-bar) ───────────────────────────────── */
+.st-undo-bar {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: #111111;
+  color: #fffdf6;
+  padding: 0.75rem 0.95rem 0.95rem;
+  box-shadow: var(--st-shadow-sm);
+  animation: st-slide-up 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-undo-bar[hidden] {
+  display: none;
+}
+
+.dark .st-undo-bar {
+  background: var(--dark-surface-overlay);
+  color: var(--dark-text);
+}
+
+.st-undo-text {
+  font-size: 0.83rem;
+  font-weight: 800;
+}
+
+.st-undo-action {
+  border: 2px solid var(--st-border);
+  border-radius: 6px;
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  padding: 0.3rem 0.7rem;
+  font-size: 0.76rem;
+  font-weight: 900;
+  transition: transform 110ms ease;
+}
+
+.st-undo-action:hover {
+  transform: translate(-1px, -1px);
+}
+
+.st-undo-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--st-accent-primary);
+  transform-origin: left center;
+}
+
+.st-undo-bar.is-running .st-undo-timer {
+  animation: st-undo-drain 5000ms linear forwards;
+}
+
+/* ── 16. Animated Reorderable List (.st-sortable-list) ───────────────────── */
+.st-sortable-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.st-sortable-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  padding: 0.6rem 0.75rem;
+  box-shadow: var(--st-shadow-xs);
+  will-change: transform;
+}
+
+.st-sortable-item.just-moved {
+  animation: st-flash-moved 420ms ease;
+}
+
+.st-sortable-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.st-sortable-idx {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--st-border);
+  border-radius: 5px;
+  background: var(--st-surface-muted);
+  font-family: var(--st-font-mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.st-sortable-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.st-sortable-controls {
+  display: inline-flex;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.st-sortable-controls .icon-button {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-width: 2px;
+  box-shadow: var(--st-shadow-xs);
+}
+
+/* ── 17. Focus Timer Ring (.st-timer) ────────────────────────────────────── */
+.st-timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.15rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  padding: 1rem 1.1rem;
+  box-shadow: var(--st-shadow-sm);
+}
+
+.st-timer-ring-wrap {
+  position: relative;
+  width: 5.75rem;
+  height: 5.75rem;
+  flex-shrink: 0;
+}
+
+.st-timer-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.st-timer-track {
+  fill: none;
+  stroke: var(--st-surface-muted);
+  stroke-width: 8;
+}
+
+.st-timer-progress {
+  fill: none;
+  stroke: var(--st-accent-action);
+  stroke-width: 8;
+  stroke-linecap: butt;
+  transition: stroke-dashoffset 280ms linear;
+}
+
+.st-timer.is-running .st-timer-progress {
+  stroke: var(--st-accent-primary);
+}
+
+.st-timer-readout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--st-font-mono);
+  font-size: 1rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-timer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  flex: 1;
+  min-width: 11rem;
+}
+
+/* ── 18. Animated Counter & Live Status Pulse (.st-counter-card, .st-pulse-dot) */
+.st-counter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.st-counter-card {
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  padding: 0.85rem 0.95rem;
+  box-shadow: var(--st-shadow-sm);
+}
+
+.st-counter-card.is-complete {
+  animation: st-bump 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.st-counter-label {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--st-ink-muted);
+}
+
+.st-counter-value {
+  margin: 0.25rem 0 0;
+  font-family: var(--st-font-display);
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 2px solid var(--st-border);
+  border-radius: var(--st-radius-pill);
+  background: var(--st-surface-raised);
+  padding: 0.28rem 0.7rem;
+  font-size: 0.76rem;
+  font-weight: 900;
+  box-shadow: var(--st-shadow-xs);
+}
+
+.st-pulse-dot {
+  position: relative;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1.5px solid var(--st-border);
+  background: var(--st-accent-action);
+  flex-shrink: 0;
+}
+
+.st-pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 3px;
+  border: 2px solid var(--st-accent-action);
+  animation: st-pulse-ring 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.st-pulse-dot.amber {
+  background: var(--st-accent-warning);
+}
+
+.st-pulse-dot.amber::after {
+  border-color: var(--st-accent-warning);
+}
+
+/* ── 19. Magnetic Button (.st-magnetic-btn) ──────────────────────────────── */
+.st-magnetic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 150ms ease,
+    background-color 140ms ease;
+  will-change: transform;
+}
+
+.st-magnetic-btn.is-tracking {
+  transition:
+    transform 75ms ease-out,
+    box-shadow 150ms ease,
+    background-color 140ms ease;
+}
+
+.st-magnetic-btn:hover {
+  box-shadow: var(--st-shadow-sm-hover);
+}
+
+.st-magnetic-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
+}
+
+.st-magnetic-btn.is-tracking .st-magnetic-label {
+  transition: transform 75ms ease-out;
+}
+
+/* ── 20. Button to Progress Morph (.st-morph-progress) ───────────────────── */
+.st-morph-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.9rem;
+}
+
+.st-morph-shell {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11.25rem;
+  height: var(--st-control-min-h);
+  padding: 0 1rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-control);
+  background: var(--st-accent-primary);
+  color: var(--st-accent-primary-ink);
+  box-shadow: var(--st-shadow-sm);
+  font-size: 0.86rem;
+  font-weight: 900;
+  transition:
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    box-shadow 180ms ease;
+}
+
+.st-morph-shell:hover[data-phase="idle"] {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--st-shadow-sm-hover);
+}
+
+.st-morph-shell[data-phase="running"] {
+  width: 14.5rem;
+  height: 1.05rem;
+  padding: 0;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-xs);
+  pointer-events: none;
+}
+
+.st-morph-shell[data-phase="done"] {
+  background: var(--st-accent-action);
+  color: var(--st-accent-action-ink);
+  animation: st-bump 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.st-morph-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--st-accent-action);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.st-morph-shell[data-phase="running"] .st-morph-fill {
+  opacity: 1;
+}
+
+.st-morph-text {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  transition: opacity 120ms ease;
+}
+
+.st-morph-shell[data-phase="running"] .st-morph-text {
+  opacity: 0;
+}
+
+.st-morph-pct {
+  font-family: var(--st-font-mono);
+  font-size: 0.82rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--st-ink);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-morph-wrap.is-running .st-morph-pct {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ── 21. Search Expand (.st-search-expand) ───────────────────────────────── */
+.st-search-expand {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-control);
+  background: var(--st-surface-raised);
+  box-shadow: var(--st-shadow-sm);
+  overflow: hidden;
+  transition:
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    box-shadow 140ms ease;
+}
+
+.st-search-expand:hover:not(.is-open) {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--st-shadow-sm-hover);
+}
+
+.st-search-expand.is-open {
+  width: min(100%, 18rem);
+  background: var(--st-surface-focus);
+  box-shadow: var(--st-shadow-sm-hover);
+}
+
+.st-search-expand-btn {
+  display: inline-grid;
+  place-items: center;
+  width: calc(2.75rem - 2 * var(--st-bw-control));
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--st-ink);
+  padding: 0;
+  flex-shrink: 0;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-search-expand.is-open .st-search-expand-btn {
+  transform: translateX(2px) scale(0.92);
+}
+
+.st-search-expand-input {
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--st-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease 70ms;
+}
+
+.st-search-expand.is-open .st-search-expand-input {
+  flex: 1;
+  width: auto;
+  padding: 0 0.2rem;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.st-search-expand-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 0;
+  height: 2rem;
+  margin-right: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--st-ink-muted);
+  flex-shrink: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease, background-color 120ms ease;
+}
+
+.st-search-expand.is-open .st-search-expand-clear {
+  width: 2rem;
+  margin-right: 0.25rem;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.st-search-expand-clear:hover {
+  background: rgba(17, 17, 17, 0.08);
+  color: var(--st-ink);
+}
+
+/* ── 22. Liquid Heart (.st-liquid-heart) ─────────────────────────────────── */
+.st-liquid-heart {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.85rem;
+  padding: 0.45rem 0.95rem 0.45rem 0.7rem;
+  border: var(--st-bw-control) solid var(--st-border);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface-raised);
+  color: var(--st-ink-strong);
+  box-shadow: var(--st-shadow-sm);
+  font-size: 0.84rem;
+  font-weight: 900;
+  transition: transform 130ms ease, box-shadow 130ms ease, background-color 180ms ease;
+}
+
+.st-liquid-heart:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--st-shadow-sm-hover);
+}
+
+.st-liquid-heart[aria-pressed="true"] {
+  background: #ffeaea;
+}
+
+.dark .st-liquid-heart[aria-pressed="true"] {
+  background: #230c0e;
+}
+
+.st-liquid-heart.is-popping .st-heart-svg {
+  animation: st-bump 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.st-heart-svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+  overflow: visible;
+}
+
+.st-heart-outline {
+  fill: none;
+  stroke: var(--st-ink-strong);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.st-heart-liquid-rise {
+  transform: translateY(62px);
+  transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.st-liquid-heart[aria-pressed="true"] .st-heart-liquid-rise {
+  transform: translateY(-6px);
+}
+
+.st-heart-wave-back {
+  fill: #ff8c90;
+  animation: st-wave-slosh-b 1.9s linear infinite;
+}
+
+.st-heart-wave-front {
+  fill: #ff5a5f;
+  animation: st-wave-slosh-a 1.4s linear infinite;
+}
+
+.st-heart-count {
+  font-family: var(--st-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 }
