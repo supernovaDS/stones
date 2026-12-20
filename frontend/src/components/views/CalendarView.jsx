@@ -251,7 +251,7 @@ export function CalendarView() {
                 className={clsx(
                   "calendar-cell flex min-h-24 flex-col items-start justify-start rounded-lg border-[3px] border-black p-2 text-left font-black shadow-[3px_3px_0_#111] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#111] dark:border-[#1e232a] dark:shadow-[2px_2px_0_#000] dark:hover:shadow-[3px_3px_0_#000]",
                   isSelected
-                    ? "bg-[#fff6cc] text-black ring-2 ring-black ring-offset-1 hover:bg-[#ffeb99] dark:bg-[#2b1c00] dark:text-[#c8c3ba] dark:ring-[#ffdc4a] dark:ring-offset-[#12151a] dark:hover:bg-[#3d2800]"
+                    ? "bg-[#fff6cc] text-black hover:bg-[#ffeb99] dark:bg-[#2b1c00] dark:text-[#c8c3ba] dark:hover:bg-[#3d2800]"
                     : isToday
                       ? "bg-[#fff3b0] text-black hover:bg-[#ffea85] dark:bg-[#3a2600] dark:text-[#c8c3ba] dark:hover:bg-[#4d3300]"
                       : isPast

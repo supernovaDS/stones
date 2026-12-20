@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./tokens.css" />
-  <link rel="stylesheet" href="./components.css" />
-  <link rel="stylesheet" href="./future-components.css" />
-  <link rel="stylesheet" href="./docs.css" />
+  <link rel="stylesheet" href="./tokens.css?v=20261220b" />
+  <link rel="stylesheet" href="./components.css?v=20261220b" />
+  <link rel="stylesheet" href="./future-components.css?v=20261220b" />
+  <link rel="stylesheet" href="./docs.css?v=20261220b" />
   <script>
     (function () {
       try {
@@ -1663,6 +1663,12 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
                       <button type="button" class="st-day-pill" data-timer-preset="300" aria-pressed="false">5m</button>
                       <button type="button" class="st-day-pill" data-timer-preset="1500" aria-pressed="true">25m</button>
                     </div>
+                    <form id="timer-custom-form" class="st-timer-custom" aria-label="Set custom duration">
+                      <input id="timer-custom-min" class="st-timer-input" type="number" min="0" max="180" value="25" aria-label="Minutes" title="Minutes" />
+                      <span class="st-timer-colon" aria-hidden="true">:</span>
+                      <input id="timer-custom-sec" class="st-timer-input" type="number" min="0" max="59" value="00" aria-label="Seconds" title="Seconds" />
+                      <button id="timer-set-btn" class="st-day-pill" type="submit">Set</button>
+                    </form>
                   </div>
                 </div>
               </div>
@@ -1943,6 +1949,6 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
     </aside>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=20261220b"></script>
 </body>
 </html>
