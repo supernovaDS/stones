@@ -834,12 +834,16 @@ describe("UI Components & Modals", () => {
       );
     });
 
+    const tablist = container.querySelector('.st-tablist[role="tablist"]');
     const comfortableBtn = container.querySelector('[data-density-option="comfortable"]');
     const compactBtn = container.querySelector('[data-density-option="compact"]');
+    expect(tablist).toBeTruthy();
     expect(comfortableBtn).toBeTruthy();
     expect(compactBtn).toBeTruthy();
-    expect(comfortableBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(compactBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(comfortableBtn.getAttribute("role")).toBe("tab");
+    expect(compactBtn.getAttribute("role")).toBe("tab");
+    expect(comfortableBtn.getAttribute("aria-selected")).toBe("true");
+    expect(compactBtn.getAttribute("aria-selected")).toBe("false");
 
     // Switch to Compact
     await act(async () => {
@@ -849,8 +853,8 @@ describe("UI Components & Modals", () => {
     expect(useAppStore.getState().density).toBe("compact");
     expect(localStorage.getItem("stones-density")).toBe("compact");
     expect((await db.settings.get("density"))?.value).toBe("compact");
-    expect(compactBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(comfortableBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(compactBtn.getAttribute("aria-selected")).toBe("true");
+    expect(comfortableBtn.getAttribute("aria-selected")).toBe("false");
 
     // Verify initialize() restores saved compact density from Dexie
     await act(async () => {
@@ -859,15 +863,15 @@ describe("UI Components & Modals", () => {
     });
     expect(useAppStore.getState().density).toBe("compact");
 
-    // Switch back to Comfortable
+    // ArrowLeft navigates back to Comfortable
     await act(async () => {
-      comfortableBtn.click();
+      compactBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(useAppStore.getState().density).toBe("comfortable");
     expect(localStorage.getItem("stones-density")).toBe("comfortable");
     expect((await db.settings.get("density"))?.value).toBe("comfortable");
-    expect(comfortableBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(compactBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(comfortableBtn.getAttribute("aria-selected")).toBe("true");
+    expect(compactBtn.getAttribute("aria-selected")).toBe("false");
   });
 });

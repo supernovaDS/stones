@@ -36,74 +36,84 @@
   }
 
   /* ═══════════════════════════════════════════════════════════
-     DENSITY MODE: COMPACT ([data-density="compact"])
-     Preserves original element sizes while smoothly transitioning
-     to sleeker compact borders and tighter hard offset shadows.
+     DENSITY MODE: COMFORTABLE ↔ COMPACT (ZERO-REFLOW)
+     Keeps all border widths and element dimensions constant and
+     transitions only box-shadow (1px outer ring + hard offset)
+     so switching modes never triggers layout reflow or twitching.
      ═══════════════════════════════════════════════════════════ */
   .sidebar-brand-header,
   .sidebar-logo-frame,
   .sidebar-pages-header,
   .settings-option-card,
-  .st-badge {
+  .st-badge,
+  .st-checkbox-box,
+  .calendar-cell,
+  .block-type-checklist .checklist-item-row {
     transition:
-      border-width 200ms ease,
-      box-shadow 200ms ease,
-      padding 200ms ease,
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
       background-color 180ms ease,
-      border-color 180ms ease;
+      border-color 180ms ease,
+      transform 140ms ease,
+      opacity 150ms ease;
   }
 
-  [data-density="compact"] .sidebar-brand-header {
+  .sidebar-brand-header {
     border-bottom-width: 3px;
-    padding-bottom: calc(1rem + 1px);
+    box-shadow: 0 var(--st-bw-extra) 0 0 #111111;
   }
 
-  [data-density="compact"] .sidebar-logo-frame {
-    border-width: 2px;
-    box-shadow: var(--st-shadow-sm);
+  .dark .sidebar-brand-header {
+    box-shadow: 0 var(--st-bw-extra) 0 0 var(--dark-border);
   }
 
-  [data-density="compact"] .sidebar-pages-header {
+  .sidebar-pages-header {
     border-top-width: 3px;
-    padding-top: calc(1rem + 1px);
+    box-shadow: 0 calc(var(--st-bw-extra) * -1) 0 0 #111111;
   }
 
-  [data-density="compact"] .block-shell {
-    padding: calc(1rem + 1px);
+  .dark .sidebar-pages-header {
+    box-shadow: 0 calc(var(--st-bw-extra) * -1) 0 0 var(--dark-border);
   }
 
-  [data-density="compact"] .block-type-checklist .checklist-item-row {
-    border-width: 2px;
-    padding: calc(0.5rem + 1px);
-  }
-
-  [data-density="compact"] .st-checkbox-box {
-    border-width: 2px;
-    box-shadow: 1.5px 1.5px 0 #111111;
-  }
-
-  .dark[data-density="compact"] .st-checkbox-box {
-    box-shadow: 1.5px 1.5px 0 var(--dark-shadow);
-  }
-
-  [data-density="compact"] .st-badge {
+  .sidebar-logo-frame {
     border-width: 2px;
     box-shadow: var(--st-shadow-sm);
   }
 
-  [data-density="compact"] .calendar-cell {
+  .block-type-checklist .checklist-item-row {
     border-width: 2px;
-    padding: calc(0.5rem + 1px);
+    box-shadow: var(--st-ring);
+  }
+
+  .block-type-checklist .checklist-item-row.opacity-70 {
+    box-shadow: 0 0 0 var(--st-bw-extra) #a8a29e;
+  }
+
+  .dark .block-type-checklist .checklist-item-row.opacity-70 {
+    box-shadow: 0 0 0 var(--st-bw-extra) #181c22;
+  }
+
+  .st-checkbox-box {
+    border-width: 2px;
+    box-shadow: var(--st-shadow-xs);
+  }
+
+  .st-badge {
+    border-width: 2px;
     box-shadow: var(--st-shadow-sm);
   }
 
-  [data-density="compact"] .settings-modal-card {
-    padding: calc(1.5rem + 1px);
+  .calendar-cell {
+    border-width: 2px;
+    box-shadow: var(--st-shadow-sm);
   }
 
-  [data-density="compact"] .settings-option-card {
+  .calendar-cell:hover {
+    box-shadow: var(--st-shadow-sm-hover);
+  }
+
+  .settings-option-card {
     border-width: 2px;
-    padding: calc(1rem + 1px);
     box-shadow: var(--st-shadow-sm);
   }
 
