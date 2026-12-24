@@ -171,9 +171,9 @@ export function Sidebar({ isOpen, onClose, isHiddenDesktop }) {
         isHiddenDesktop && "sidebar-desktop-hidden"
       )}
     >
-      <div className="border-b-4 border-black bg-[#ffdc4a] p-4 dark:border-[#1e232a] dark:bg-[#0c0e11]">
+      <div className="sidebar-brand-header border-b-4 border-black bg-[#ffdc4a] p-4 dark:border-[#1e232a] dark:bg-[#0c0e11]">
         <div className="flex items-center gap-3">
-          <div className="grid h-14 w-14 place-items-center overflow-hidden rounded-lg border-[3px] border-black bg-white shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
+          <div className="sidebar-logo-frame grid h-14 w-14 place-items-center overflow-hidden rounded-lg border-[3px] border-black bg-white shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
             <img alt="Stones logo" className="h-full w-full object-cover" src="/stones_logo_2.png" />
           </div>
           <div className="min-w-0">
@@ -199,7 +199,7 @@ export function Sidebar({ isOpen, onClose, isHiddenDesktop }) {
         </div>
       </div>
 
-      <nav className="grid gap-2 p-4">
+      <nav className="sidebar-nav grid gap-2 p-4">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -216,7 +216,7 @@ export function Sidebar({ isOpen, onClose, isHiddenDesktop }) {
         })}
       </nav>
 
-      <div className="mx-4 mb-3 flex items-center justify-between border-t-4 border-black pt-4 dark:border-[#1e232a]">
+      <div className="sidebar-pages-header mx-4 mb-3 flex items-center justify-between border-t-4 border-black pt-4 dark:border-[#1e232a]">
         <p className="text-xs font-black uppercase tracking-wide text-stone-700 dark:text-[#7a7670]">
           Pages
         </p>
@@ -245,7 +245,7 @@ export function Sidebar({ isOpen, onClose, isHiddenDesktop }) {
         </div>
       </div>
 
-      <div className="mx-4 flex min-h-[8rem] flex-1 flex-col gap-2 overflow-auto pb-2 pr-3">
+      <div className="sidebar-pages-list mx-4 flex min-h-[8rem] flex-1 flex-col gap-2 overflow-auto pb-2 pr-3">
         {/* Unsectioned Pages */}
         {pagesBySection.unsectioned.map((page) => (
           <SidebarPageItem

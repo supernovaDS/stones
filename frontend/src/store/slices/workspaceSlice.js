@@ -7,12 +7,14 @@ import {
   checkAndEndExpiredRecurringTasks,
   createId,
   deduplicateSections,
+  defaultDensity,
   defaultSidebarHidden,
   defaultTheme,
   getUniquePageTitle,
   makeDeletedItem,
   normalizeBlock,
   normalizeDeletedPagesBin,
+  normalizeDensity,
   nowIso,
   parseVirtualTaskId,
   pruneClipboardIds,
@@ -164,6 +166,7 @@ export const createWorkspaceSlice = (set, get) => ({
 
       let sidebarHidden = defaultSidebarHidden();
       let theme = defaultTheme();
+      let density = defaultDensity();
       let deletedPagesBin = [];
       let savedActivePageId = null;
 
@@ -173,6 +176,9 @@ export const createWorkspaceSlice = (set, get) => ({
 
         const themeRecord = await db.settings?.get("theme");
         if (themeRecord) theme = themeRecord.value;
+
+        const densityRecord = await db.settings?.get("density");
+        if (densityRecord) density = normalizeDensity(densityRecord.value);
 
         const activePageRecord = await db.settings?.get("activePageId");
         if (activePageRecord) savedActivePageId = activePageRecord.value;
@@ -206,6 +212,7 @@ export const createWorkspaceSlice = (set, get) => ({
         activePageId: resolvedActivePageId,
         sidebarHidden,
         theme,
+        density,
         deletedPagesBin
       });
     } catch (err) {

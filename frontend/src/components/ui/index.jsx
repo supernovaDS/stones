@@ -37,7 +37,7 @@ export function Metric({ label, value, color }) {
 export function Badge({ children, tone }) {
   return (
     <span className={clsx(
-      "inline-flex h-9 items-center gap-1 rounded-md border-[3px] border-black px-2 text-xs font-black shadow-[3px_3px_0_#111] dark:border-[#1e232a] dark:shadow-[3px_3px_0_#000]",
+      "st-badge inline-flex h-9 items-center gap-1 rounded-md border-[3px] border-black px-2 text-xs font-black shadow-[3px_3px_0_#111] dark:border-[#1e232a] dark:shadow-[3px_3px_0_#000]",
       tone === "red" ? "bg-[#ff5a5f] text-black dark:bg-[#3d1215] dark:text-[#e8a0a2]" : "bg-white text-stone-700 dark:bg-[#12151a] dark:text-[#8a8580]"
     )}>
       {children}
