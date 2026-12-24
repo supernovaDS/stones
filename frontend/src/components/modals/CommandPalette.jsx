@@ -1,6 +1,7 @@
 import {
   Command,
   History,
+  LayoutGrid,
   Repeat,
   Workflow,
   Archive,
@@ -11,11 +12,12 @@ import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 
 export function CommandPalette({ onClose }) {
-  const { activePageId, pages, setActivePage, setRecurringTasksOpen, setRecoveryOpen, setArchivedPagesOpen, archivePage, view } = useAppStore(
+  const { activePageId, pages, setActivePage, setSectionsModalOpen, setRecurringTasksOpen, setRecoveryOpen, setArchivedPagesOpen, archivePage, view } = useAppStore(
     useShallow((state) => ({
       activePageId: state.activePageId,
       pages: state.pages,
       setActivePage: state.setActivePage,
+      setSectionsModalOpen: state.setSectionsModalOpen,
       setRecurringTasksOpen: state.setRecurringTasksOpen,
       setRecoveryOpen: state.setRecoveryOpen,
       setArchivedPagesOpen: state.setArchivedPagesOpen,
@@ -27,6 +29,7 @@ export function CommandPalette({ onClose }) {
   const isWorkspace = view === "workspace" && activePageId;
   const normalized = query.trim().toLowerCase();
   const actions = [
+    ["/sections", "Browse Sections & Pages", LayoutGrid, () => setSectionsModalOpen(true)],
     ["/recurring", "Recurring Tasks", Repeat, () => setRecurringTasksOpen(true)],
     ["/recovery", "Recovery & Deletions", History, () => setRecoveryOpen(true)],
     ["/archived-pages", "Archived Pages", Archive, () => setArchivedPagesOpen(true)],

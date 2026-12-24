@@ -7,22 +7,32 @@ import {
   checkAndEndExpiredRecurringTasks,
   createId,
   deduplicateSections,
+  defaultActiveSectionId,
   defaultDensity,
   defaultSidebarHidden,
   defaultTheme,
+  fileToDataUrl,
   getUniquePageTitle,
   makeDeletedItem,
   normalizeBlock,
   normalizeDeletedPagesBin,
   normalizeDensity,
   nowIso,
+  PAGE_PIN_PAGE_ID,
+  pagePinBlockId,
   parseVirtualTaskId,
   pruneClipboardIds,
   pushUndoSnapshot,
   resetUndoDebounce,
+  resolveActiveSectionId,
+  SECTION_BANNER_PAGE_ID,
+  SECTION_PIN_PAGE_ID,
+  sectionBannerBlockId,
+  sectionPinBlockId,
   seedData,
   sortBlocks,
-  sortSections
+  sortSections,
+  UNSECTIONED_SECTION_ID
 } from "../storeHelpers";
 import { clearPendingBlockWrites } from "./blockSlice";
 
@@ -46,15 +56,76 @@ export const createWorkspaceSlice = (set, get) => ({
   pages: [],
   view: "workspace",
   activePageId: undefined,
+  activeSectionId: defaultActiveSectionId(),
   selectedTaskId: undefined,
   loading: true,
   taskModalParams: null,
 
-  setView: (view) => set({ view }),
+  setView: (view) => set({ view, sectionsModalOpen: false }),
 
   setActivePage: (pageId) => {
-    set({ activePageId: pageId });
+    const page = get().pages.find((p) => p.id === pageId && !p.archived);
+    const nextSectionId = page
+      ? page.sectionId || UNSECTIONED_SECTION_ID
+      : get().activeSectionId;
+    set({ activePageId: pageId, activeSectionId: nextSectionId, sectionsModalOpen: false });
+    if (nextSectionId) {
+      localStorage.setItem("stones-active-section-id", nextSectionId);
+      void db.settings?.put({ key: "activeSectionId", value: nextSectionId });
+    }
     get().setView("workspace");
+  },
+
+  setActiveSection: (sectionId, { openFirstPage = true } = {}) => {
+    const state = get();
+    const resolvedSectionId = resolveActiveSectionId(
+      sectionId,
+      state.activePageId,
+      state.pages,
+      state.sections
+    );
+    if (!resolvedSectionId) {
+      set({ activeSectionId: null });
+      localStorage.removeItem("stones-active-section-id");
+      return;
+    }
+
+    localStorage.setItem("stones-active-section-id", resolvedSectionId);
+    void db.settings?.put({ key: "activeSectionId", value: resolvedSectionId });
+
+    const pinnedPageIds = new Set(
+      (state.blocks || [])
+        .filter((b) => b?.type === "page_pin" && !b.deleted && b.content?.pageId)
+        .map((b) => b.content.pageId)
+    );
+
+    const sectionPages = state.pages
+      .filter(
+        (p) =>
+          !p.archived &&
+          (resolvedSectionId === UNSECTIONED_SECTION_ID
+            ? !p.sectionId
+            : p.sectionId === resolvedSectionId)
+      )
+      .sort((a, b) => {
+        const pinDiff = Number(pinnedPageIds.has(b.id)) - Number(pinnedPageIds.has(a.id));
+        if (pinDiff !== 0) return pinDiff;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
+
+    let nextActivePageId = state.activePageId;
+    if (openFirstPage && sectionPages.length > 0) {
+      const alreadyInSection = sectionPages.some((p) => p.id === state.activePageId);
+      if (!alreadyInSection) {
+        nextActivePageId = sectionPages[0].id;
+      }
+    }
+
+    set({
+      activeSectionId: resolvedSectionId,
+      activePageId: nextActivePageId,
+      view: openFirstPage ? "workspace" : state.view
+    });
   },
 
   setSelectedTask: (taskId) => set({ selectedTaskId: taskId }),
@@ -71,6 +142,8 @@ export const createWorkspaceSlice = (set, get) => ({
       pages: [],
       blocks: [],
       activePageId: undefined,
+      activeSectionId: null,
+      sectionsModalOpen: false,
       selectedTaskId: undefined,
       taskModalParams: null,
       undoStack: [],
@@ -169,6 +242,7 @@ export const createWorkspaceSlice = (set, get) => ({
       let density = defaultDensity();
       let deletedPagesBin = [];
       let savedActivePageId = null;
+      let savedActiveSectionId = defaultActiveSectionId();
 
       try {
         const sidebarRecord = await db.settings?.get("sidebarHidden");
@@ -182,6 +256,9 @@ export const createWorkspaceSlice = (set, get) => ({
 
         const activePageRecord = await db.settings?.get("activePageId");
         if (activePageRecord) savedActivePageId = activePageRecord.value;
+
+        const activeSectionRecord = await db.settings?.get("activeSectionId");
+        if (activeSectionRecord) savedActiveSectionId = activeSectionRecord.value;
 
         const binRecord = await db.settings?.get("deletedPagesBin");
         if (binRecord) {
@@ -203,13 +280,22 @@ export const createWorkspaceSlice = (set, get) => ({
           ? savedActivePageId
           : activePages[0]?.id;
 
+      const sortedSections = sortSections(sections);
+      const resolvedActiveSectionId = resolveActiveSectionId(
+        savedActiveSectionId,
+        resolvedActivePageId,
+        pages,
+        sortedSections
+      );
+
       const processedBlocks = await checkAndEndExpiredRecurringTasks(blocks);
       set({
         workspaces,
-        sections: sortSections(sections),
+        sections: sortedSections,
         pages,
         blocks: sortBlocks(processedBlocks.map(normalizeBlock)),
         activePageId: resolvedActivePageId,
+        activeSectionId: resolvedActiveSectionId,
         sidebarHidden,
         theme,
         density,
@@ -296,12 +382,21 @@ export const createWorkspaceSlice = (set, get) => ({
         (id) => typeof id === "string" && mergedBlockIds.has(id)
       );
 
+      const nextSortedSections = sortSections(mergedSections);
+      const nextActiveSectionId = resolveActiveSectionId(
+        state.activeSectionId,
+        nextActivePageId,
+        mergedPages,
+        nextSortedSections
+      );
+
       return {
         workspaces: mergedWorkspaces,
-        sections: sortSections(mergedSections),
+        sections: nextSortedSections,
         pages: mergedPages,
         blocks: sortBlocks(mergedBlocks),
         activePageId: nextActivePageId,
+        activeSectionId: nextActiveSectionId,
         selectedTaskId: nextSelectedTaskId,
         clipboard: nextClipboard
       };
@@ -329,11 +424,193 @@ export const createWorkspaceSlice = (set, get) => ({
       updatedAt: createdAt
     };
 
-    set((state) => ({ sections: sortSections([...state.sections, section]) }));
+    set((state) => ({
+      sections: sortSections([...state.sections, section]),
+      activeSectionId: state.activeSectionId || section.id
+    }));
     await db.sections.add(section);
     await enqueueMutations([
       { entity: "section", entityId: section.id, operation: "upsert", payload: section }
     ]);
+    return section;
+  },
+
+  setSectionBanner: async (sectionId, file) => {
+    if (!sectionId || !file) return false;
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      pushUndoSnapshot(get, set, "update section banner");
+      const bannerId = sectionBannerBlockId(sectionId);
+      const updatedAt = nowIso();
+      const existing = get().blocks.find((b) => b.id === bannerId);
+      const bannerBlock = {
+        id: bannerId,
+        pageId: SECTION_BANNER_PAGE_ID,
+        type: "section_banner",
+        order: 0,
+        content: {
+          sectionId,
+          dataUrl,
+          name: file.name || "banner"
+        },
+        metadata: {
+          createdAt: existing?.metadata?.createdAt || updatedAt,
+          updatedAt
+        }
+      };
+
+      set((state) => ({
+        error: undefined,
+        blocks: sortBlocks([
+          ...state.blocks.filter((b) => b.id !== bannerId),
+          bannerBlock
+        ])
+      }));
+
+      await db.blocks.put(bannerBlock);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: bannerBlock.id,
+          operation: "upsert",
+          payload: bannerBlock
+        }
+      ]);
+      get().setNotification("Section banner updated");
+      return true;
+    } catch (err) {
+      get().setError(err?.message || "Failed to update section banner.");
+      return false;
+    }
+  },
+
+  removeSectionBanner: async (sectionId) => {
+    if (!sectionId) return;
+    const bannerId = sectionBannerBlockId(sectionId);
+    const existing = get().blocks.find((b) => b.id === bannerId);
+    if (!existing) return;
+
+    pushUndoSnapshot(get, set, "remove section banner");
+    set((state) => ({
+      blocks: state.blocks.filter((b) => b.id !== bannerId)
+    }));
+
+    await db.blocks.delete(bannerId);
+    await enqueueMutations([
+      {
+        entity: "block",
+        entityId: bannerId,
+        operation: "delete",
+        payload: existing
+      }
+    ]);
+    get().setNotification("Section banner removed");
+  },
+
+  togglePinSection: async (sectionId) => {
+    if (!sectionId || sectionId === UNSECTIONED_SECTION_ID) return false;
+    const section = get().sections.find((s) => s.id === sectionId);
+    if (!section) return false;
+
+    const pinId = sectionPinBlockId(sectionId);
+    const existing = get().blocks.find((b) => b.id === pinId);
+
+    if (existing) {
+      pushUndoSnapshot(get, set, `unpin ${section.title}`);
+      set((state) => ({
+        blocks: state.blocks.filter((b) => b.id !== pinId)
+      }));
+      await db.blocks.delete(pinId);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: pinId,
+          operation: "delete",
+          payload: existing
+        }
+      ]);
+      get().setNotification(`Unpinned "${section.title}"`);
+      return false;
+    }
+
+    pushUndoSnapshot(get, set, `pin ${section.title}`);
+    const updatedAt = nowIso();
+    const pinBlock = {
+      id: pinId,
+      pageId: SECTION_PIN_PAGE_ID,
+      type: "section_pin",
+      order: 0,
+      content: { sectionId, pinnedAt: updatedAt },
+      metadata: { createdAt: updatedAt, updatedAt }
+    };
+
+    set((state) => ({
+      blocks: sortBlocks([...state.blocks.filter((b) => b.id !== pinId), pinBlock])
+    }));
+    await db.blocks.put(pinBlock);
+    await enqueueMutations([
+      {
+        entity: "block",
+        entityId: pinBlock.id,
+        operation: "upsert",
+        payload: pinBlock
+      }
+    ]);
+    get().setNotification(`Pinned "${section.title}"`);
+    return true;
+  },
+
+  togglePinPage: async (pageId) => {
+    if (!pageId) return false;
+    const page = get().pages.find((p) => p.id === pageId && !p.archived);
+    if (!page) return false;
+
+    const pinId = pagePinBlockId(pageId);
+    const existing = get().blocks.find((b) => b.id === pinId);
+
+    if (existing) {
+      pushUndoSnapshot(get, set, `unpin ${page.title}`);
+      set((state) => ({
+        blocks: state.blocks.filter((b) => b.id !== pinId)
+      }));
+      await db.blocks.delete(pinId);
+      await enqueueMutations([
+        {
+          entity: "block",
+          entityId: pinId,
+          operation: "delete",
+          payload: existing
+        }
+      ]);
+      get().setNotification(`Unpinned "${page.title}"`);
+      return false;
+    }
+
+    pushUndoSnapshot(get, set, `pin ${page.title}`);
+    const updatedAt = nowIso();
+    const pinBlock = {
+      id: pinId,
+      pageId: PAGE_PIN_PAGE_ID,
+      type: "page_pin",
+      order: 0,
+      content: { pageId, pinnedAt: updatedAt },
+      metadata: { createdAt: updatedAt, updatedAt }
+    };
+
+    set((state) => ({
+      blocks: sortBlocks([...state.blocks.filter((b) => b.id !== pinId), pinBlock])
+    }));
+    await db.blocks.put(pinBlock);
+    await enqueueMutations([
+      {
+        entity: "block",
+        entityId: pinBlock.id,
+        operation: "upsert",
+        payload: pinBlock
+      }
+    ]);
+    get().setNotification(`Pinned "${page.title}"`);
+    return true;
   },
 
   renameSection: async (sectionId, title) => {
@@ -372,7 +649,15 @@ export const createWorkspaceSlice = (set, get) => ({
     pushUndoSnapshot(get, set, `delete ${section.title}`);
     const pagesToDelete = get().pages.filter((p) => p.sectionId === sectionId);
     const pageIds = new Set(pagesToDelete.map((p) => p.id));
-    const blocksToDelete = get().blocks.filter((b) => pageIds.has(b.pageId));
+    const bannerId = sectionBannerBlockId(sectionId);
+    const pinId = sectionPinBlockId(sectionId);
+    const blocksToDelete = get().blocks.filter(
+      (b) =>
+        pageIds.has(b.pageId) ||
+        b.id === bannerId ||
+        b.id === pinId ||
+        (b.type === "page_pin" && pageIds.has(b.content?.pageId))
+    );
     const deletedBlockIds = new Set(blocksToDelete.map((b) => b.id));
 
     const deletedItem = makeDeletedItem(
@@ -383,15 +668,24 @@ export const createWorkspaceSlice = (set, get) => ({
     );
 
     set((state) => {
+      const remainingSections = state.sections.filter((s) => s.id !== sectionId);
       const remainingPages = state.pages.filter((p) => !pageIds.has(p.id));
       const remainingActivePages = remainingPages.filter((p) => !p.archived);
+      const nextActivePageId = pageIds.has(state.activePageId)
+        ? remainingActivePages[0]?.id
+        : state.activePageId;
+      const nextActiveSectionId = resolveActiveSectionId(
+        state.activeSectionId === sectionId ? null : state.activeSectionId,
+        nextActivePageId,
+        remainingPages,
+        remainingSections
+      );
       return {
-        sections: state.sections.filter((s) => s.id !== sectionId),
+        sections: remainingSections,
         pages: remainingPages,
-        blocks: state.blocks.filter((b) => !pageIds.has(b.pageId)),
-        activePageId: pageIds.has(state.activePageId)
-          ? remainingActivePages[0]?.id
-          : state.activePageId,
+        blocks: state.blocks.filter((b) => !deletedBlockIds.has(b.id)),
+        activePageId: nextActivePageId,
+        activeSectionId: nextActiveSectionId,
         selectedTaskId: deletedBlockIds.has(state.selectedTaskId)
           ? undefined
           : state.selectedTaskId,
@@ -449,11 +743,16 @@ export const createWorkspaceSlice = (set, get) => ({
       updatedAt: createdAt
     };
 
+    const nextActiveSectionId = sectionId || UNSECTIONED_SECTION_ID;
     set((state) => ({
       pages: [...state.pages, page],
       activePageId: page.id,
+      activeSectionId: nextActiveSectionId,
+      sectionsModalOpen: false,
       view: "workspace"
     }));
+    localStorage.setItem("stones-active-section-id", nextActiveSectionId);
+    void db.settings?.put({ key: "activeSectionId", value: nextActiveSectionId });
 
     await db.pages.add(page);
     await enqueueMutations([
@@ -506,6 +805,8 @@ export const createWorkspaceSlice = (set, get) => ({
     const archivedPageBlockIds = new Set(
       get().blocks.filter((b) => b.pageId === pageId).map((b) => b.id)
     );
+    const pinId = pagePinBlockId(pageId);
+    const existingPin = get().blocks.find((b) => b.id === pinId);
 
     set((state) => {
       const nextActiveId =
@@ -514,6 +815,9 @@ export const createWorkspaceSlice = (set, get) => ({
           : state.activePageId;
       return {
         pages: state.pages.map((p) => (p.id === pageId ? updatedPage : p)),
+        blocks: existingPin
+          ? state.blocks.filter((b) => b.id !== pinId)
+          : state.blocks,
         activePageId: nextActiveId,
         selectedTaskId: archivedPageBlockIds.has(state.selectedTaskId)
           ? undefined
@@ -522,9 +826,17 @@ export const createWorkspaceSlice = (set, get) => ({
       };
     });
 
-    await db.pages.put(updatedPage);
+    await db.transaction("rw", db.pages, db.blocks, async () => {
+      await db.pages.put(updatedPage);
+      if (existingPin) {
+        await db.blocks.delete(pinId);
+      }
+    });
     await enqueueMutations([
-      { entity: "page", entityId: pageId, operation: "upsert", payload: updatedPage }
+      { entity: "page", entityId: pageId, operation: "upsert", payload: updatedPage },
+      ...(existingPin
+        ? [{ entity: "block", entityId: pinId, operation: "delete", payload: existingPin }]
+        : [])
     ]);
 
     get().setNotification(`Page "${page.title}" archived`);
@@ -565,15 +877,20 @@ export const createWorkspaceSlice = (set, get) => ({
       updatedAt
     };
 
+    const restoredSectionId = targetSectionId || UNSECTIONED_SECTION_ID;
     set((state) => ({
       sections: createdSection
         ? sortSections([...state.sections, createdSection])
         : state.sections,
       pages: state.pages.map((p) => (p.id === pageId ? updatedPage : p)),
       activePageId: pageId,
+      activeSectionId: restoredSectionId,
+      sectionsModalOpen: false,
       view: "workspace",
       unarchiveModalPage: null
     }));
+    localStorage.setItem("stones-active-section-id", restoredSectionId);
+    void db.settings?.put({ key: "activeSectionId", value: restoredSectionId });
 
     await db.transaction("rw", db.sections, db.pages, async () => {
       if (createdSection) {
@@ -607,7 +924,10 @@ export const createWorkspaceSlice = (set, get) => ({
     await get().flushPendingBlockWrites?.();
 
     pushUndoSnapshot(get, set, `delete ${page.title}`);
-    const blocksToDelete = get().blocks.filter((item) => item.pageId === pageId);
+    const pinId = pagePinBlockId(pageId);
+    const blocksToDelete = get().blocks.filter(
+      (item) => item.pageId === pageId || item.id === pinId
+    );
     const deletedBlockIds = new Set(blocksToDelete.map((b) => b.id));
 
     const deletedItem = makeDeletedItem(
@@ -635,7 +955,7 @@ export const createWorkspaceSlice = (set, get) => ({
           : state.activePageId;
       return {
         pages: remainingPages,
-        blocks: state.blocks.filter((item) => item.pageId !== pageId),
+        blocks: state.blocks.filter((item) => !deletedBlockIds.has(item.id)),
         activePageId: nextActiveId,
         selectedTaskId: deletedBlockIds.has(state.selectedTaskId)
           ? undefined

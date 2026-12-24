@@ -2,9 +2,11 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BlockCard } from "../src/components/blocks";
+import { Sidebar } from "../src/components/layout/Sidebar";
 import { ArchivedPagesModal } from "../src/components/modals/ArchivedPagesModal";
 import { RecycleBinModal } from "../src/components/modals/RecycleBinModal";
 import { RecurringTasksModal } from "../src/components/modals/RecurringTasksModal";
+import { SectionsModal } from "../src/components/modals/SectionsModal";
 import { SettingsModal } from "../src/components/modals/SettingsModal";
 import { TaskDetailPanel } from "../src/components/modals/TaskDetailPanel";
 import { TaskModal } from "../src/components/modals/TaskModal";
@@ -71,6 +73,10 @@ describe("UI Components & Modals", () => {
     await act(async () => {
       root.render(<SyncStatusIndicator status={{ phase: "error", isOnline: true, failedCount: 0 }} onSync={() => {}} />);
     });
+    const btn = container.querySelector("button.st-state-btn");
+    expect(btn).toBeTruthy();
+    expect(btn.getAttribute("data-state")).toBe("error");
+    expect(btn.className).toContain("danger");
     expect(container.textContent).toContain("Sync error");
     expect(container.textContent).not.toContain("Synced");
 
@@ -78,6 +84,63 @@ describe("UI Components & Modals", () => {
       root.render(<SyncStatusIndicator status={{ phase: "error", isOnline: true, failedCount: 2 }} onSync={() => {}} />);
     });
     expect(container.textContent).toContain("Sync error (2)");
+  });
+
+  it("SyncStatusIndicator follows design-system .st-state-btn morphing states (idle -> loading -> done -> idle)", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveSync;
+      const onSync = vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveSync = resolve;
+          })
+      );
+
+      await act(async () => {
+        root.render(
+          <SyncStatusIndicator
+            status={{ phase: "synced", isOnline: true, pendingCount: 0, failedCount: 0 }}
+            onSync={onSync}
+          />
+        );
+      });
+
+      const btn = container.querySelector("button");
+      expect(btn.className).toContain("nb-button");
+      expect(btn.className).toContain("primary");
+      expect(btn.className).toContain("st-state-btn");
+      expect(btn.getAttribute("data-state")).toBe("idle");
+      expect(btn.textContent.trim()).toBe("Sync workspace");
+
+      // Clicking enters loading state with spinner
+      await act(async () => {
+        btn.click();
+      });
+      expect(onSync).toHaveBeenCalledTimes(1);
+      expect(btn.getAttribute("data-state")).toBe("loading");
+      expect(btn.querySelector(".st-spinner")).toBeTruthy();
+      expect(btn.textContent).toContain("Syncing...");
+
+      // Resolving sync + minimum loading dwell transitions to done state with checkmark
+      await act(async () => {
+        resolveSync();
+        await Promise.resolve();
+        vi.advanceTimersByTime(600);
+      });
+      expect(btn.getAttribute("data-state")).toBe("done");
+      expect(btn.querySelector(".st-check-svg")).toBeTruthy();
+      expect(btn.textContent).toContain("Synced");
+
+      // After hold period, returns to idle "Sync workspace"
+      await act(async () => {
+        vi.advanceTimersByTime(1600);
+      });
+      expect(btn.getAttribute("data-state")).toBe("idle");
+      expect(btn.textContent.trim()).toBe("Sync workspace");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Checkbox uses mutually exclusive dark-mode background classes (Finding #28)", async () => {
@@ -873,5 +936,223 @@ describe("UI Components & Modals", () => {
     expect((await db.settings.get("density"))?.value).toBe("comfortable");
     expect(comfortableBtn.getAttribute("aria-selected")).toBe("true");
     expect(compactBtn.getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("Sidebar shows Pages launcher + only active section pages; SectionsModal switches sections and supports modal-only banner images", async () => {
+    const secGeneral = {
+      id: "sec_gen",
+      workspaceId: "ws_1",
+      title: "General",
+      order: 1,
+      createdAt: "2026-01-01T00:00:00.000Z"
+    };
+    const secProjects = {
+      id: "sec_proj",
+      workspaceId: "ws_1",
+      title: "Projects",
+      order: 2,
+      createdAt: "2026-01-02T00:00:00.000Z"
+    };
+    const pages = [
+      {
+        id: "p_hack",
+        workspaceId: "ws_1",
+        sectionId: "sec_gen",
+        title: "hackathons",
+        createdAt: "2026-01-03T00:00:00.000Z"
+      },
+      {
+        id: "p_stones",
+        workspaceId: "ws_1",
+        sectionId: "sec_proj",
+        title: "stones",
+        createdAt: "2026-01-04T00:00:00.000Z"
+      },
+      {
+        id: "p_alpha",
+        workspaceId: "ws_1",
+        sectionId: "sec_proj",
+        title: "alpha",
+        createdAt: "2026-01-01T00:00:00.000Z"
+      },
+      {
+        id: "p_root",
+        workspaceId: "ws_1",
+        sectionId: null,
+        title: "Ques",
+        createdAt: "2026-01-05T00:00:00.000Z"
+      }
+    ];
+
+    useAppStore.setState({
+      workspaces: [{ id: "ws_1", title: "Personal" }],
+      sections: [secGeneral, secProjects],
+      pages,
+      blocks: [],
+      activePageId: "p_hack",
+      activeSectionId: "sec_gen",
+      sectionsModalOpen: false,
+      view: "workspace"
+    });
+
+    function SidebarAndModalHarness() {
+      const open = useAppStore((s) => s.sectionsModalOpen);
+      return (
+        <div>
+          <Sidebar isOpen={true} onClose={() => {}} isHiddenDesktop={false} />
+          {open ? <SectionsModal /> : null}
+        </div>
+      );
+    }
+
+    await act(async () => {
+      root.render(<SidebarAndModalHarness />);
+    });
+
+    const aside = container.querySelector("aside");
+    // Sidebar displays ONLY active section ("General") pages, not Projects or Unsectioned
+    expect(aside.textContent).toContain("Pages");
+    expect(aside.textContent).toContain("General");
+    expect(aside.textContent).toContain("hackathons");
+    expect(aside.textContent).not.toContain("stones");
+    expect(aside.textContent).not.toContain("Ques");
+
+    // Clicking Pages opens full-workspace Sections panel with Default always first
+    const pagesBtn = container.querySelector('[data-testid="sidebar-pages-btn"]');
+    await act(async () => {
+      pagesBtn.click();
+    });
+    expect(useAppStore.getState().sectionsModalOpen).toBe(true);
+    expect(container.querySelector(".sections-workspace-panel")).toBeTruthy();
+    expect(container.querySelector(".modal-backdrop")).toBeNull();
+    const getCardIds = () =>
+      [...container.querySelectorAll("[data-section-card]")].map((el) =>
+        el.getAttribute("data-section-card")
+      );
+    expect(getCardIds()).toEqual(["__unsectioned__", "sec_gen", "sec_proj"]);
+    expect(container.querySelector('[data-section-card="__unsectioned__"]').textContent).toContain(
+      "Default"
+    );
+
+    // Upload a banner image for Projects section via store action -> shows ONLY in SectionsModal, never in Sidebar
+    const tinyPng = new File([new Uint8Array([137, 80, 78, 71])], "banner.png", {
+      type: "image/png"
+    });
+    await act(async () => {
+      const ok = await useAppStore.getState().setSectionBanner("sec_proj", tinyPng);
+      expect(ok).toBe(true);
+    });
+
+    const projCard = container.querySelector('[data-section-card="sec_proj"]');
+    expect(projCard.getAttribute("data-has-banner")).toBe("true");
+    expect(projCard.querySelector("img.section-tile-banner-img")).toBeTruthy();
+    expect(aside.querySelector("img.section-tile-banner-img")).toBeNull();
+    expect((await db.blocks.get("section_banner_sec_proj"))?.type).toBe("section_banner");
+
+    // Card shows a single settings gear button with Pin, Banner, Rename, Delete items
+    const settingsBtn = projCard.querySelector('[data-section-settings-btn="sec_proj"]');
+    expect(settingsBtn).toBeTruthy();
+    expect(projCard.querySelectorAll(".section-tile-action-btn")).toHaveLength(1);
+    await act(async () => {
+      settingsBtn.click();
+    });
+    const menuItems = [...projCard.querySelectorAll('[role="menuitem"]')].map((el) =>
+      el.textContent.trim()
+    );
+    expect(menuItems).toEqual([
+      "Pin section",
+      "Change banner",
+      "Remove banner",
+      "Rename section",
+      "Delete section"
+    ]);
+
+    // Pinning Projects moves it right after Default (ahead of unpinned General)
+    const pinMenuItem = [...projCard.querySelectorAll('[role="menuitem"]')].find(
+      (el) => el.textContent.trim() === "Pin section"
+    );
+    await act(async () => {
+      pinMenuItem.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(getCardIds()).toEqual(["__unsectioned__", "sec_proj", "sec_gen"]);
+    expect(
+      container.querySelector('[data-section-card="sec_proj"]').getAttribute("data-pinned")
+    ).toBe("true");
+    expect((await db.blocks.get("section_pin_sec_proj"))?.type).toBe("section_pin");
+
+    // Clicking Projects section card opens Projects, closes modal, and updates Sidebar to show ONLY Projects pages
+    await act(async () => {
+      container.querySelector('[data-section-card="sec_proj"]').click();
+    });
+    expect(useAppStore.getState().sectionsModalOpen).toBe(false);
+    expect(useAppStore.getState().activeSectionId).toBe("sec_proj");
+    expect(useAppStore.getState().activePageId).toBe("p_stones");
+    expect(aside.textContent).toContain("Projects");
+    expect(aside.textContent).toContain("stones");
+    expect(aside.textContent).toContain("alpha");
+    expect(aside.textContent).not.toContain("hackathons");
+
+    // Sidebar pages start newest-first and show a single Settings gear trigger per page
+    const getSidebarPageIds = () =>
+      [...aside.querySelectorAll("[data-page-item]")].map((el) =>
+        el.getAttribute("data-page-item")
+      );
+    expect(getSidebarPageIds()).toEqual(["p_stones", "p_alpha"]);
+    const alphaRow = aside.querySelector('[data-page-item="p_alpha"]');
+    expect(alphaRow.querySelectorAll("button")).toHaveLength(2); // main nav button + 1 settings button
+    const pageMenuTrigger = alphaRow.querySelector('[data-page-menu-trigger="p_alpha"]');
+    expect(pageMenuTrigger).toBeTruthy();
+
+    // Opening page settings menu renders portal dropdown with Pin, Rename, Archive, Delete
+    await act(async () => {
+      pageMenuTrigger.click();
+    });
+    const pageMenu = document.body.querySelector('[data-page-menu-popover="p_alpha"]');
+    expect(pageMenu).toBeTruthy();
+    const pageMenuItems = [...pageMenu.querySelectorAll('[role="menuitem"]')].map((el) =>
+      el.textContent.trim()
+    );
+    expect(pageMenuItems).toEqual(["Pin page", "Rename page", "Archive page", "Delete page"]);
+
+    // Pinning alpha moves it to the top of the Projects section and persists page_pin block
+    const pinPageBtn = [...pageMenu.querySelectorAll('[role="menuitem"]')].find(
+      (el) => el.textContent.trim() === "Pin page"
+    );
+    await act(async () => {
+      pinPageBtn.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(getSidebarPageIds()).toEqual(["p_alpha", "p_stones"]);
+    expect(
+      aside.querySelector('[data-page-item="p_alpha"]').getAttribute("data-pinned")
+    ).toBe("true");
+    expect((await db.blocks.get("page_pin_p_alpha"))?.type).toBe("page_pin");
+
+    // Unpinning alpha via menu restores newest-first ordering and removes page_pin block
+    await act(async () => {
+      aside.querySelector('[data-page-menu-trigger="p_alpha"]').click();
+    });
+    const unpinPageBtn = [
+      ...document.body.querySelectorAll('[data-page-menu-popover="p_alpha"] [role="menuitem"]')
+    ].find((el) => el.textContent.trim() === "Unpin page");
+    expect(unpinPageBtn).toBeTruthy();
+    await act(async () => {
+      unpinPageBtn.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(getSidebarPageIds()).toEqual(["p_stones", "p_alpha"]);
+    expect(
+      aside.querySelector('[data-page-item="p_alpha"]').getAttribute("data-pinned")
+    ).toBe("false");
+    expect(await db.blocks.get("page_pin_p_alpha")).toBeUndefined();
+
+    // Removing the banner and unpinning section clear their blocks from DB
+    await act(async () => {
+      await useAppStore.getState().removeSectionBanner("sec_proj");
+      await useAppStore.getState().togglePinSection("sec_proj");
+    });
+    expect(await db.blocks.get("section_banner_sec_proj")).toBeUndefined();
+    expect(await db.blocks.get("section_pin_sec_proj")).toBeUndefined();
   });
 });

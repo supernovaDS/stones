@@ -256,7 +256,7 @@ export function CalendarView() {
                       ? "bg-[#fff3b0] text-black hover:bg-[#ffea85] dark:bg-[#3a2600] dark:text-[#c8c3ba] dark:hover:bg-[#4d3300]"
                       : isPast
                         ? "bg-stone-100 text-stone-500 hover:bg-stone-200 dark:bg-[#0a0c0f] dark:text-[#5a5650] dark:hover:bg-[#12151a]"
-                        : "bg-white text-black hover:bg-[#fff1b8] dark:bg-[#12151a] dark:text-[#c8c3ba] dark:hover:bg-[#1a1f26]",
+                        : "bg-white text-black hover:bg-stone-100 dark:bg-[#12151a] dark:text-[#c8c3ba] dark:hover:bg-[#1a1f26]",
                   !cell.inMonth && "opacity-45"
                 )}
                 key={cell.key}
@@ -269,13 +269,7 @@ export function CalendarView() {
                 }}
                 type="button"
               >
-                <span
-                  className={clsx(
-                    "text-sm",
-                    isToday &&
-                      "inline-flex h-6 min-w-6 items-center justify-center rounded-md border-2 border-black bg-[#ffdc4a] px-1 text-xs font-black text-black dark:border-[#ffdc4a] dark:bg-[#523600] dark:text-[#ffdc4a]"
-                  )}
-                >
+                <span className="text-sm">
                   {cell.dayOfMonth}
                 </span>
                 {dayTasks.length > 0 && (

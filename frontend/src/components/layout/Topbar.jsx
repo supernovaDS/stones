@@ -11,7 +11,7 @@ import { useAppStore } from "../../store/useAppStore";
 import { viewTitle } from "../../utils/helpers";
 import { HeaderButton } from "../ui";
 
-export function Topbar({ onCommandOpen, onMenuToggle, activePage, view }) {
+export function Topbar({ onCommandOpen, onMenuToggle, activePage, view, sectionsOpen = false }) {
   const {
     undoLastChange,
     hasUndo,
@@ -50,9 +50,13 @@ export function Topbar({ onCommandOpen, onMenuToggle, activePage, view }) {
           </p>
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="truncate text-3xl font-black tracking-normal max-sm:text-2xl">
-              {view === "workspace" ? (activePage?.title || "Workspace") : viewTitle(view)}
+              {sectionsOpen
+                ? "Sections"
+                : view === "workspace"
+                  ? activePage?.title || "Workspace"
+                  : viewTitle(view)}
             </h2>
-            {view === "workspace" && activePage && (
+            {!sectionsOpen && view === "workspace" && activePage && (
               <>
                 <button
                   className="icon-button !h-7 !w-7 shrink-0"
