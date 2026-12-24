@@ -20,3 +20,34 @@
   }
 }
 
+@keyframes st-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes st-check-draw {
+  from {
+    stroke-dashoffset: 26;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes st-bump {
+  0% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.04) translate(-1px, -1px);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+

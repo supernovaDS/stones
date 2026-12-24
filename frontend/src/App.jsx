@@ -11,7 +11,7 @@ import { AuthPage } from "./components/auth/AuthPage";
 import { Sidebar } from "./components/layout/Sidebar";
 import { Topbar } from "./components/layout/Topbar";
 import { WorkspaceView, TaskListView, CalendarView, InsightsView } from "./components/views";
-import { TaskDetailPanel, TaskModal, CommandPalette, SettingsModal, RecurringTasksModal, RecoveryModal, RecycleBinModal, ArchivedPagesModal, UnarchivePageModal } from "./components/modals";
+import { TaskDetailPanel, TaskModal, CommandPalette, SettingsModal, SectionsModal, RecurringTasksModal, RecoveryModal, RecycleBinModal, ArchivedPagesModal, UnarchivePageModal } from "./components/modals";
 import { ContextMenu } from "./components/ui";
 
 function App() {
@@ -33,6 +33,8 @@ function App() {
     taskModalParams,
     settingsOpen,
     setSettingsOpen,
+    sectionsModalOpen,
+    setSectionsModalOpen,
     recurringTasksOpen,
     setRecurringTasksOpen,
     recycleBinOpen,
@@ -66,6 +68,8 @@ function App() {
       taskModalParams: state.taskModalParams,
       settingsOpen: state.settingsOpen,
       setSettingsOpen: state.setSettingsOpen,
+      sectionsModalOpen: state.sectionsModalOpen,
+      setSectionsModalOpen: state.setSectionsModalOpen,
       recurringTasksOpen: state.recurringTasksOpen,
       setRecurringTasksOpen: state.setRecurringTasksOpen,
       recycleBinOpen: state.recycleBinOpen,
@@ -94,7 +98,11 @@ function App() {
   const restoreRafRef = useRef(null);
   const restoreTimerRef = useRef(null);
 
-  const scrollKey = view === "workspace" ? `workspace-${activePageId}` : `view-${view}`;
+  const scrollKey = sectionsModalOpen
+    ? "view-sections"
+    : view === "workspace"
+      ? `workspace-${activePageId}`
+      : `view-${view}`;
 
   const cancelRestoreScroll = useCallback(() => {
     if (restoreRafRef.current !== null) {
@@ -318,6 +326,7 @@ function App() {
         else if (recycleBinOpen) setRecycleBinOpen(false);
         else if (recoveryOpen) setRecoveryOpen(false);
         else if (recurringTasksOpen) setRecurringTasksOpen(false);
+        else if (sectionsModalOpen) setSectionsModalOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
         else if (selectedTaskId) setSelectedTask(undefined);
         else setSidebarOpen(false);
@@ -340,6 +349,8 @@ function App() {
     setRecoveryOpen,
     recurringTasksOpen,
     setRecurringTasksOpen,
+    sectionsModalOpen,
+    setSectionsModalOpen,
     settingsOpen,
     setSettingsOpen,
     selectedTaskId,
@@ -419,13 +430,20 @@ function App() {
             onMenuToggle={handleMenuToggle}
             activePage={activePage}
             view={view}
+            sectionsOpen={sectionsModalOpen}
           />
-          {view === "workspace" && activePage ? (
-            <WorkspaceView pageId={activePage.id} />
-          ) : null}
-          {view === "tasks" ? <TaskListView /> : null}
-          {view === "calendar" ? <CalendarView /> : null}
-          {view === "insights" ? <InsightsView /> : null}
+          {sectionsModalOpen ? (
+            <SectionsModal onSelectSectionCloseMobile={() => setSidebarOpen(false)} />
+          ) : (
+            <>
+              {view === "workspace" && activePage ? (
+                <WorkspaceView pageId={activePage.id} />
+              ) : null}
+              {view === "tasks" ? <TaskListView /> : null}
+              {view === "calendar" ? <CalendarView /> : null}
+              {view === "insights" ? <InsightsView /> : null}
+            </>
+          )}
         </section>
       </div>
 

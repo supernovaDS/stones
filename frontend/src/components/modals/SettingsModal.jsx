@@ -96,8 +96,8 @@ export function SettingsModal({ syncStatus }) {
                   <p className="text-sm font-black">{user.email}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <SyncStatusIndicator status={syncStatus} onSync={() => void syncStatus?.syncNow?.()} />
+              <div className="flex flex-wrap items-center gap-2">
+                <SyncStatusIndicator status={syncStatus} onSync={() => syncStatus?.syncNow?.()} />
                 <button
                   className="nb-button danger"
                   onClick={() => void signOut()}

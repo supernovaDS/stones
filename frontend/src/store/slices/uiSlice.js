@@ -14,6 +14,7 @@ export const createUiSlice = (set, get) => ({
   density: defaultDensity(),
   sidebarHidden: defaultSidebarHidden(),
   settingsOpen: false,
+  sectionsModalOpen: false,
   recurringTasksOpen: false,
   recycleBinOpen: false,
   recoveryOpen: false,
@@ -24,6 +25,7 @@ export const createUiSlice = (set, get) => ({
   editingRepeatedTaskId: null,
 
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setSectionsModalOpen: (sectionsModalOpen) => set({ sectionsModalOpen }),
   setRecurringTasksOpen: (recurringTasksOpen) => set({ recurringTasksOpen }),
   setRecycleBinOpen: (recycleBinOpen) => set({ recycleBinOpen }),
   setRecoveryOpen: (recoveryOpen) => set({ recoveryOpen }),

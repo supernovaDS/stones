@@ -11,6 +11,13 @@ import {
 
 export const MAX_RECENTLY_DELETED = 50;
 export const RECYCLE_BIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+export const UNSECTIONED_SECTION_ID = "__unsectioned__";
+export const SECTION_BANNER_PAGE_ID = "system-section-banners";
+export const SECTION_PIN_PAGE_ID = "system-section-pins";
+export const PAGE_PIN_PAGE_ID = "system-page-pins";
+export const sectionBannerBlockId = (sectionId) => `section_banner_${sectionId}`;
+export const sectionPinBlockId = (sectionId) => `section_pin_${sectionId}`;
+export const pagePinBlockId = (pageId) => `page_pin_${pageId}`;
 
 export const createId = (prefix) => `${prefix}_${createUuid()}`;
 export const nowIso = () => new Date().toISOString();
@@ -21,6 +28,33 @@ export const defaultTheme = () => localStorage.getItem("stones-theme") ?? "light
 export const normalizeDensity = (value) => (value === "compact" ? "compact" : "comfortable");
 export const defaultDensity = () => normalizeDensity(localStorage.getItem("stones-density"));
 export const defaultSidebarHidden = () => localStorage.getItem("stones-sidebar-hidden") === "true";
+export const defaultActiveSectionId = () => localStorage.getItem("stones-active-section-id") || null;
+
+export const resolveActiveSectionId = (preferredSectionId, activePageId, pages = [], sections = []) => {
+  const activePages = (pages || []).filter((p) => !p.archived);
+
+  if (preferredSectionId === UNSECTIONED_SECTION_ID) {
+    return UNSECTIONED_SECTION_ID;
+  }
+  if (preferredSectionId && (sections || []).some((s) => s.id === preferredSectionId)) {
+    return preferredSectionId;
+  }
+
+  const activePage = activePageId ? activePages.find((p) => p.id === activePageId) : null;
+  if (activePage) {
+    if (activePage.sectionId && (sections || []).some((s) => s.id === activePage.sectionId)) {
+      return activePage.sectionId;
+    }
+    if (!activePage.sectionId) {
+      return UNSECTIONED_SECTION_ID;
+    }
+  }
+
+  if ((sections || []).length > 0) {
+    return sections[0].id;
+  }
+  return UNSECTIONED_SECTION_ID;
+};
 
 export const capRecentlyDeleted = (items) =>
   Array.isArray(items) ? items.slice(0, MAX_RECENTLY_DELETED) : [];

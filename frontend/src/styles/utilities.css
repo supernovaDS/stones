@@ -280,6 +280,19 @@
       box-shadow: 3px 3px 0 #111111 !important;
     }
 
+    .sections-workspace-panel {
+      padding: 0 !important;
+      min-height: calc(100vh - 7rem) !important;
+    }
+
+    .sections-workspace-panel .sections-modal-topbar {
+      padding: 0.75rem !important;
+    }
+
+    .sections-workspace-panel .st-search-expand.is-open {
+      width: 10.5rem;
+    }
+
     .dark .bento-card {
       box-shadow: 2px 2px 0 var(--dark-shadow) !important;
     }
