@@ -275,6 +275,42 @@
     transform: none;
   }
 
+  .nb-button.checklist-sort-btn {
+    width: 7.5rem;
+    min-height: 2rem;
+    height: 2rem;
+    padding: 0 0.6rem;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 900;
+    white-space: nowrap;
+    border-width: 2px;
+    box-shadow: 2px 2px 0 #111111;
+    flex-shrink: 0;
+  }
+
+  .nb-button.checklist-sort-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 #111111;
+  }
+
+  .nb-button.checklist-sort-btn:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 #111111;
+  }
+
+  .dark .nb-button.checklist-sort-btn {
+    box-shadow: 2px 2px 0 var(--dark-shadow);
+  }
+
+  .dark .nb-button.checklist-sort-btn:hover {
+    box-shadow: 3px 3px 0 var(--dark-shadow);
+  }
+
+  .dark .nb-button.checklist-sort-btn:active {
+    box-shadow: 1px 1px 0 var(--dark-shadow);
+  }
+
   .icon-button {
     display: inline-grid;
     height: 2.25rem;

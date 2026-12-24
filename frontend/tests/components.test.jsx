@@ -12,9 +12,14 @@ import { SyncStatusIndicator } from "../src/components/sync/SyncStatusIndicator"
 import { Checkbox } from "../src/components/ui/Checkbox";
 import { ContextMenu } from "../src/components/ui/ContextMenu";
 import { CalendarView } from "../src/components/views/CalendarView";
-import { clearLocalWorkspaceData } from "../src/db/schema";
+import { clearLocalWorkspaceData, db } from "../src/db/schema";
 import { useAppStore } from "../src/store/useAppStore";
 import { formatShortDate, todayIso } from "../src/utils/date";
+import {
+  getNextChecklistSortMode,
+  normalizeChecklistSortMode,
+  sortChecklistItems
+} from "../src/utils/helpers";
 
 function setNativeValue(element, value) {
   const proto =
@@ -672,5 +677,126 @@ describe("UI Components & Modals", () => {
     });
     expect(container.querySelector("aside h3").textContent.trim()).toBe("Calendar");
     expect(container.textContent).not.toContain("Open Page");
+  });
+
+  it("ChecklistBlock cycles sort modes (unchecked first -> checked first -> default), preserves original order, persists to DB, and copies in sorted order", async () => {
+    // Pure helper checks
+    expect(normalizeChecklistSortMode(undefined)).toBe("default");
+    expect(normalizeChecklistSortMode("invalid")).toBe("default");
+    expect(getNextChecklistSortMode("default")).toBe("unchecked");
+    expect(getNextChecklistSortMode("unchecked")).toBe("checked");
+    expect(getNextChecklistSortMode("checked")).toBe("default");
+    expect(sortChecklistItems(null, "unchecked")).toEqual([]);
+
+    const checklistBlock = {
+      id: "chk_sort_1",
+      pageId: "p1",
+      type: "checklist",
+      order: 1,
+      content: {
+        items: [
+          { id: "i1", text: "Done A", completed: true },
+          { id: "i2", text: "Open 1", completed: false },
+          { id: "i3", text: "Done B", completed: true },
+          { id: "i4", text: "Open 2", completed: false }
+        ]
+      },
+      metadata: {}
+    };
+
+    useAppStore.setState({ blocks: [checklistBlock] });
+
+    function LiveChecklistHarness() {
+      const liveBlock = useAppStore((s) => s.blocks.find((b) => b.id === "chk_sort_1"));
+      return liveBlock ? <BlockCard block={liveBlock} /> : null;
+    }
+
+    await act(async () => {
+      root.render(<LiveChecklistHarness />);
+    });
+
+    const getDisplayedTexts = () =>
+      [...container.querySelectorAll(".checklist-item-row textarea")].map((el) => el.value);
+    const getSortBtn = () => container.querySelector(".checklist-sort-btn");
+
+    // Initial state: default order
+    expect(getSortBtn().getAttribute("data-sort-mode")).toBe("default");
+    expect(getSortBtn().textContent.trim()).toBe("Sort");
+    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2"]);
+
+    // Click 1: unchecked items at top (preserving relative order)
+    await act(async () => {
+      getSortBtn().click();
+    });
+    expect(getSortBtn().getAttribute("data-sort-mode")).toBe("unchecked");
+    expect(getSortBtn().textContent.trim()).toBe("Unchecked");
+    expect(getDisplayedTexts()).toEqual(["Open 1", "Open 2", "Done A", "Done B"]);
+
+    // Verify ContextMenu copies in sorted display order
+    const writeTextSpy = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { readText: vi.fn(async () => ""), writeText: writeTextSpy }
+    });
+    useAppStore.setState({
+      contextMenu: { visible: true, x: 10, y: 10, blockId: "chk_sort_1" }
+    });
+    const ctxContainer = document.createElement("div");
+    document.body.appendChild(ctxContainer);
+    const ctxRoot = createRoot(ctxContainer);
+    try {
+      await act(async () => {
+        ctxRoot.render(<ContextMenu />);
+      });
+      const copyBtn = [...ctxContainer.querySelectorAll("button")].find(
+        (b) => b.textContent.trim() === "Copy"
+      );
+      await act(async () => {
+        copyBtn.click();
+        await Promise.resolve();
+      });
+      expect(writeTextSpy).toHaveBeenCalledWith("Open 1\nOpen 2\nDone A\nDone B");
+    } finally {
+      await act(async () => {
+        ctxRoot.unmount();
+      });
+      ctxContainer.remove();
+    }
+
+    // Toggling an unchecked item ("Open 1") while in unchecked-first moves it below unchecked items
+    const firstRowCheckbox = container.querySelector('.checklist-item-row input[type="checkbox"]');
+    await act(async () => {
+      firstRowCheckbox.click();
+    });
+    expect(getDisplayedTexts()).toEqual(["Open 2", "Done A", "Open 1", "Done B"]);
+
+    // Adding a new item while in unchecked-first puts it among the unchecked items at the top
+    const addItemBtn = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.includes("Item")
+    );
+    await act(async () => {
+      addItemBtn.click();
+    });
+    expect(getDisplayedTexts()).toEqual(["Open 2", "New item", "Done A", "Open 1", "Done B"]);
+
+    // Click 2: checked items at top (preserving relative order)
+    await act(async () => {
+      getSortBtn().click();
+    });
+    expect(getSortBtn().getAttribute("data-sort-mode")).toBe("checked");
+    expect(getSortBtn().textContent.trim()).toBe("Checked");
+    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "New item"]);
+
+    // Persists sortMode cleanly to IndexedDB after flush
+    await useAppStore.getState().flushPendingBlockWrites("chk_sort_1");
+    expect((await db.blocks.get("chk_sort_1")).content.sortMode).toBe("checked");
+
+    // Click 3: back to default restores original order (with new item appended at end)
+    await act(async () => {
+      getSortBtn().click();
+    });
+    expect(getSortBtn().getAttribute("data-sort-mode")).toBe("default");
+    expect(getSortBtn().textContent.trim()).toBe("Sort");
+    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "New item"]);
   });
 });

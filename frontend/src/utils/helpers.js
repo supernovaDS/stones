@@ -380,6 +380,37 @@ export function notifyDueReminders(tasks, setNotification) {
   }
 }
 
+// ── Checklist sorting helpers ───────────────────────────────────
+
+export const CHECKLIST_SORT_MODES = ["default", "unchecked", "checked"];
+
+export function normalizeChecklistSortMode(mode) {
+  return mode === "unchecked" || mode === "checked" ? mode : "default";
+}
+
+export function getNextChecklistSortMode(mode) {
+  const current = normalizeChecklistSortMode(mode);
+  const nextIndex = (CHECKLIST_SORT_MODES.indexOf(current) + 1) % CHECKLIST_SORT_MODES.length;
+  return CHECKLIST_SORT_MODES[nextIndex];
+}
+
+export function sortChecklistItems(items, sortMode) {
+  if (!Array.isArray(items)) return [];
+  const mode = normalizeChecklistSortMode(sortMode);
+  if (mode === "default") return items;
+
+  const unchecked = [];
+  const checked = [];
+  for (const item of items) {
+    if (item?.completed) {
+      checked.push(item);
+    } else {
+      unchecked.push(item);
+    }
+  }
+  return mode === "unchecked" ? [...unchecked, ...checked] : [...checked, ...unchecked];
+}
+
 // ── View title ──────────────────────────────────────────────────
 
 export function viewTitle(view) {

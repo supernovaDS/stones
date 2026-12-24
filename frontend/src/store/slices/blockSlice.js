@@ -504,7 +504,8 @@ export const createBlockSlice = (set, get) => {
 
     addChecklistBlock: async (pageId = get().activePageId) =>
       addBlock(get, set, pageId, "checklist", {
-        items: [{ id: createId("item"), text: "Checklist item", completed: false }]
+        items: [{ id: createId("item"), text: "Checklist item", completed: false }],
+        sortMode: "default"
       }),
 
     addCodeBlock: async (pageId = get().activePageId) =>
