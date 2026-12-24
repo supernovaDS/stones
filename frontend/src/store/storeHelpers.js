@@ -18,6 +18,8 @@ export const sortBlocks = (blocks) => [...blocks].sort((a, b) => a.order - b.ord
 export const sortSections = (sections) => [...sections].sort((a, b) => a.order - b.order);
 
 export const defaultTheme = () => localStorage.getItem("stones-theme") ?? "light";
+export const normalizeDensity = (value) => (value === "compact" ? "compact" : "comfortable");
+export const defaultDensity = () => normalizeDensity(localStorage.getItem("stones-density"));
 export const defaultSidebarHidden = () => localStorage.getItem("stones-sidebar-hidden") === "true";
 
 export const capRecentlyDeleted = (items) =>

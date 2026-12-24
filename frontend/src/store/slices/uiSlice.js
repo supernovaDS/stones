@@ -1,14 +1,17 @@
 import { toast } from "sonner";
 import { db } from "../../db/schema";
 import {
+  defaultDensity,
   defaultSidebarHidden,
-  defaultTheme
+  defaultTheme,
+  normalizeDensity
 } from "../storeHelpers";
 
 let _errorTimer = null;
 
 export const createUiSlice = (set, get) => ({
   theme: defaultTheme(),
+  density: defaultDensity(),
   sidebarHidden: defaultSidebarHidden(),
   settingsOpen: false,
   recurringTasksOpen: false,
@@ -41,6 +44,13 @@ export const createUiSlice = (set, get) => ({
     localStorage.setItem("stones-theme", theme);
     await db.settings.put({ key: "theme", value: theme });
     set({ theme });
+  },
+
+  setDensity: async (density) => {
+    const mode = normalizeDensity(density);
+    localStorage.setItem("stones-density", mode);
+    set({ density: mode });
+    await db.settings.put({ key: "density", value: mode });
   },
 
   setNotification: (msg) => {

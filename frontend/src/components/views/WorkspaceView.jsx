@@ -193,7 +193,7 @@ export function WorkspaceView({ pageId }) {
 
   return (
     <div className="bento-grid">
-      <section className="span-12 flex flex-col gap-8">
+      <section className="workspace-blocks-stack span-12 flex flex-col gap-8">
         {activeBlocks.length ? (
           activeBlocks.map((block) => (
             <div key={block.id}>

@@ -7,6 +7,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f4f6f2" />
   <title>Stones</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("stones-theme");
+        if (t === "dark") document.documentElement.classList.add("dark");
+        var d = localStorage.getItem("stones-density");
+        document.documentElement.dataset.density = d === "compact" ? "compact" : "comfortable";
+      } catch (e) {}
+    })();
+  </script>
 </head>
 
 <body>

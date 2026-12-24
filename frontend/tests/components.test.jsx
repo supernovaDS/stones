@@ -5,6 +5,7 @@ import { BlockCard } from "../src/components/blocks";
 import { ArchivedPagesModal } from "../src/components/modals/ArchivedPagesModal";
 import { RecycleBinModal } from "../src/components/modals/RecycleBinModal";
 import { RecurringTasksModal } from "../src/components/modals/RecurringTasksModal";
+import { SettingsModal } from "../src/components/modals/SettingsModal";
 import { TaskDetailPanel } from "../src/components/modals/TaskDetailPanel";
 import { TaskModal } from "../src/components/modals/TaskModal";
 import { UnarchivePageModal } from "../src/components/modals/UnarchivePageModal";
@@ -12,7 +13,9 @@ import { SyncStatusIndicator } from "../src/components/sync/SyncStatusIndicator"
 import { Checkbox } from "../src/components/ui/Checkbox";
 import { ContextMenu } from "../src/components/ui/ContextMenu";
 import { CalendarView } from "../src/components/views/CalendarView";
+import { AuthProvider } from "../src/contexts/AuthContext";
 import { clearLocalWorkspaceData, db } from "../src/db/schema";
+import { normalizeDensity } from "../src/store/storeHelpers";
 import { useAppStore } from "../src/store/useAppStore";
 import { formatShortDate, todayIso } from "../src/utils/date";
 import {
@@ -813,5 +816,58 @@ describe("UI Components & Modals", () => {
     expect(getSortBtn().getAttribute("data-sort-mode")).toBe("default");
     expect(getSortBtn().textContent.trim()).toBe("Sort");
     expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "Buy milk"]);
+  });
+
+  it("SettingsModal toggles Comfortable and Compact density and persists to localStorage and Dexie", async () => {
+    expect(normalizeDensity(undefined)).toBe("comfortable");
+    expect(normalizeDensity("invalid")).toBe("comfortable");
+    expect(normalizeDensity("compact")).toBe("compact");
+
+    localStorage.removeItem("stones-density");
+    useAppStore.setState({ density: "comfortable", pages: [] });
+
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <SettingsModal syncStatus={{ phase: "synced", isOnline: true, failedCount: 0 }} />
+        </AuthProvider>
+      );
+    });
+
+    const comfortableBtn = container.querySelector('[data-density-option="comfortable"]');
+    const compactBtn = container.querySelector('[data-density-option="compact"]');
+    expect(comfortableBtn).toBeTruthy();
+    expect(compactBtn).toBeTruthy();
+    expect(comfortableBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(compactBtn.getAttribute("aria-pressed")).toBe("false");
+
+    // Switch to Compact
+    await act(async () => {
+      compactBtn.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(useAppStore.getState().density).toBe("compact");
+    expect(localStorage.getItem("stones-density")).toBe("compact");
+    expect((await db.settings.get("density"))?.value).toBe("compact");
+    expect(compactBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(comfortableBtn.getAttribute("aria-pressed")).toBe("false");
+
+    // Verify initialize() restores saved compact density from Dexie
+    await act(async () => {
+      useAppStore.setState({ density: "comfortable" });
+      await useAppStore.getState().initialize({ skipSeed: true });
+    });
+    expect(useAppStore.getState().density).toBe("compact");
+
+    // Switch back to Comfortable
+    await act(async () => {
+      comfortableBtn.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(useAppStore.getState().density).toBe("comfortable");
+    expect(localStorage.getItem("stones-density")).toBe("comfortable");
+    expect((await db.settings.get("density"))?.value).toBe("comfortable");
+    expect(comfortableBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(compactBtn.getAttribute("aria-pressed")).toBe("false");
   });
 });

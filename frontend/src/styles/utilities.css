@@ -36,6 +36,78 @@
   }
 
   /* ═══════════════════════════════════════════════════════════
+     DENSITY MODE: COMPACT ([data-density="compact"])
+     Preserves original element sizes while smoothly transitioning
+     to sleeker compact borders and tighter hard offset shadows.
+     ═══════════════════════════════════════════════════════════ */
+  .sidebar-brand-header,
+  .sidebar-logo-frame,
+  .sidebar-pages-header,
+  .settings-option-card,
+  .st-badge {
+    transition:
+      border-width 200ms ease,
+      box-shadow 200ms ease,
+      padding 200ms ease,
+      background-color 180ms ease,
+      border-color 180ms ease;
+  }
+
+  [data-density="compact"] .sidebar-brand-header {
+    border-bottom-width: 3px;
+    padding-bottom: calc(1rem + 1px);
+  }
+
+  [data-density="compact"] .sidebar-logo-frame {
+    border-width: 2px;
+    box-shadow: var(--st-shadow-sm);
+  }
+
+  [data-density="compact"] .sidebar-pages-header {
+    border-top-width: 3px;
+    padding-top: calc(1rem + 1px);
+  }
+
+  [data-density="compact"] .block-shell {
+    padding: calc(1rem + 1px);
+  }
+
+  [data-density="compact"] .block-type-checklist .checklist-item-row {
+    border-width: 2px;
+    padding: calc(0.5rem + 1px);
+  }
+
+  [data-density="compact"] .st-checkbox-box {
+    border-width: 2px;
+    box-shadow: 1.5px 1.5px 0 #111111;
+  }
+
+  .dark[data-density="compact"] .st-checkbox-box {
+    box-shadow: 1.5px 1.5px 0 var(--dark-shadow);
+  }
+
+  [data-density="compact"] .st-badge {
+    border-width: 2px;
+    box-shadow: var(--st-shadow-sm);
+  }
+
+  [data-density="compact"] .calendar-cell {
+    border-width: 2px;
+    padding: calc(0.5rem + 1px);
+    box-shadow: var(--st-shadow-sm);
+  }
+
+  [data-density="compact"] .settings-modal-card {
+    padding: calc(1.5rem + 1px);
+  }
+
+  [data-density="compact"] .settings-option-card {
+    border-width: 2px;
+    padding: calc(1rem + 1px);
+    box-shadow: var(--st-shadow-sm);
+  }
+
+  /* ═══════════════════════════════════════════════════════════
      BREAKPOINT: ≤ 1440px  (laptop / small desktop)
      ═══════════════════════════════════════════════════════════ */
   @media (max-width: 1440px) {

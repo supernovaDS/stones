@@ -46,6 +46,7 @@ function App() {
     sidebarHidden,
     setSidebarHidden,
     theme,
+    density,
     undoLastChange,
     view
   } = useAppStore(
@@ -78,6 +79,7 @@ function App() {
       sidebarHidden: state.sidebarHidden,
       setSidebarHidden: state.setSidebarHidden,
       theme: state.theme,
+      density: state.density,
       undoLastChange: state.undoLastChange,
       view: state.view
     }))
@@ -279,6 +281,12 @@ function App() {
 
     return () => clearTimeout(timer);
   }, [theme]);
+
+  // ── Density sync ────────────────────────────────────────────
+  useEffect(() => {
+    const mode = density === "compact" ? "compact" : "comfortable";
+    document.documentElement.dataset.density = mode;
+  }, [density]);
 
   // ── Global keyboard shortcuts ───────────────────────────────
   useEffect(() => {
