@@ -41,7 +41,15 @@ export { NoteBlock };
 
 // ── Auto-resizing Textarea for vertical expansion ───────────────
 
-function AutoResizingTextarea({ value, onChange, className, placeholder, disabled, ...props }) {
+function AutoResizingTextarea({
+  value,
+  onChange,
+  className,
+  placeholder,
+  disabled,
+  autoFocusSelect = false,
+  ...props
+}) {
   const textareaRef = useRef(null);
 
   const adjustHeight = () => {
@@ -54,6 +62,15 @@ function AutoResizingTextarea({ value, onChange, className, placeholder, disable
   useEffect(() => {
     adjustHeight();
   }, [value]);
+
+  useEffect(() => {
+    if (!autoFocusSelect) return;
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    textarea.select();
+    textarea.scrollIntoView?.({ block: "nearest" });
+  }, [autoFocusSelect]);
 
   return (
     <textarea
@@ -301,16 +318,29 @@ const CHECKLIST_SORT_META = {
 
 const ChecklistBlock = memo(function ChecklistBlock({ block }) {
   const updateBlockContent = useAppStore((state) => state.updateBlockContent);
+  const [editingNewItemId, setEditingNewItemId] = useState(null);
   const items = block.content.items ?? [];
   const sortMode = normalizeChecklistSortMode(block.content.sortMode);
-  const displayedItems = useMemo(
-    () => sortChecklistItems(items, sortMode),
-    [items, sortMode]
-  );
+  const displayedItems = useMemo(() => {
+    const sorted = sortChecklistItems(items, sortMode);
+    if (!editingNewItemId || sortMode === "default") return sorted;
+    const pinnedIndex = sorted.findIndex((item) => item.id === editingNewItemId);
+    if (pinnedIndex === -1 || pinnedIndex === sorted.length - 1) return sorted;
+    const next = [...sorted];
+    const [pinned] = next.splice(pinnedIndex, 1);
+    next.push(pinned);
+    return next;
+  }, [items, sortMode, editingNewItemId]);
   const updateItems = (nextItems) => void updateBlockContent(block.id, { items: nextItems });
   const handleCycleSort = () => {
+    setEditingNewItemId(null);
     const nextSortMode = getNextChecklistSortMode(sortMode);
     void updateBlockContent(block.id, { sortMode: nextSortMode });
+  };
+  const handleAddItem = () => {
+    const newItemId = createId("item");
+    setEditingNewItemId(newItemId);
+    updateItems([...items, { id: newItemId, text: "New item", completed: false }]);
   };
 
   const sortMeta = CHECKLIST_SORT_META[sortMode];
@@ -353,27 +383,42 @@ const ChecklistBlock = memo(function ChecklistBlock({ block }) {
                 : "bg-[#f7f2e8] dark:bg-[#12151a] border-black dark:border-[#1e232a]"
             )}
             key={item.id}
+            onMouseDown={(event) => {
+              if (editingNewItemId === item.id && event.target.tagName !== "TEXTAREA") {
+                event.preventDefault();
+              }
+            }}
           >
             <Checkbox
               checked={item.completed}
-              onChange={(event) =>
+              onChange={(event) => {
+                if (editingNewItemId === item.id) {
+                  setEditingNewItemId(null);
+                  if (document.activeElement?.tagName === "TEXTAREA") {
+                    document.activeElement.blur();
+                  }
+                }
                 updateItems(
                   items.map((entry) =>
                     entry.id === item.id ? { ...entry, completed: event.target.checked } : entry
                   )
-                )
-              }
+                );
+              }}
             />
             <span className="text-sm font-black text-stone-500 dark:text-[#7a7670] shrink-0 select-none">
               {index + 1}.
             </span>
             <AutoResizingTextarea
+              autoFocusSelect={editingNewItemId === item.id}
               className={clsx(
                 "min-w-0 flex-1 bg-transparent font-bold outline-none transition-all duration-150",
                 item.completed
                   ? "text-stone-500 line-through dark:text-stone-600 font-medium"
                   : "text-black dark:text-[#c8c3ba]"
               )}
+              onBlur={() =>
+                setEditingNewItemId((current) => (current === item.id ? null : current))
+              }
               onChange={(event) =>
                 updateItems(
                   items.map((entry) =>
@@ -387,18 +432,16 @@ const ChecklistBlock = memo(function ChecklistBlock({ block }) {
               danger
               icon={X}
               title="Remove item"
-              onClick={() => updateItems(items.filter((entry) => entry.id !== item.id))}
+              onClick={() => {
+                if (editingNewItemId === item.id) setEditingNewItemId(null);
+                updateItems(items.filter((entry) => entry.id !== item.id));
+              }}
             />
           </div>
         ))}
         <button
           className="nb-button action justify-self-start"
-          onClick={() =>
-            updateItems([
-              ...items,
-              { id: createId("item"), text: "New item", completed: false }
-            ])
-          }
+          onClick={handleAddItem}
           type="button"
         >
           <Plus size={16} /> Item

@@ -770,14 +770,29 @@ describe("UI Components & Modals", () => {
     });
     expect(getDisplayedTexts()).toEqual(["Open 2", "Done A", "Open 1", "Done B"]);
 
-    // Adding a new item while in unchecked-first puts it among the unchecked items at the top
+    // Adding a new item while in unchecked-first keeps it at the bottom & auto-focused while editing
     const addItemBtn = [...container.querySelectorAll("button")].find((b) =>
       b.textContent.includes("Item")
     );
     await act(async () => {
       addItemBtn.click();
     });
-    expect(getDisplayedTexts()).toEqual(["Open 2", "New item", "Done A", "Open 1", "Done B"]);
+    expect(getDisplayedTexts()).toEqual(["Open 2", "Done A", "Open 1", "Done B", "New item"]);
+    const newItemTextarea = [...container.querySelectorAll(".checklist-item-row textarea")].at(-1);
+    expect(document.activeElement).toBe(newItemTextarea);
+
+    // Editing the newly added item keeps it pinned at the bottom until blur/Enter
+    await act(async () => {
+      setNativeValue(newItemTextarea, "Buy milk");
+      newItemTextarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(getDisplayedTexts()).toEqual(["Open 2", "Done A", "Open 1", "Done B", "Buy milk"]);
+
+    // Blurring (or pressing Enter) finalizes the edit and slots it into the sorted unchecked group
+    await act(async () => {
+      newItemTextarea.blur();
+    });
+    expect(getDisplayedTexts()).toEqual(["Open 2", "Buy milk", "Done A", "Open 1", "Done B"]);
 
     // Click 2: checked items at top (preserving relative order)
     await act(async () => {
@@ -785,7 +800,7 @@ describe("UI Components & Modals", () => {
     });
     expect(getSortBtn().getAttribute("data-sort-mode")).toBe("checked");
     expect(getSortBtn().textContent.trim()).toBe("Checked");
-    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "New item"]);
+    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "Buy milk"]);
 
     // Persists sortMode cleanly to IndexedDB after flush
     await useAppStore.getState().flushPendingBlockWrites("chk_sort_1");
@@ -797,6 +812,6 @@ describe("UI Components & Modals", () => {
     });
     expect(getSortBtn().getAttribute("data-sort-mode")).toBe("default");
     expect(getSortBtn().textContent.trim()).toBe("Sort");
-    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "New item"]);
+    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "Buy milk"]);
   });
 });
