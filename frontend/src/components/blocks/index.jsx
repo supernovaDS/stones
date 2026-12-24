@@ -1,6 +1,9 @@
 import {
+  ArrowDownWideNarrow,
   ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
+  ArrowUpNarrowWide,
   Bell,
   ImagePlus,
   Link,
@@ -17,13 +20,19 @@ import {
   EyeOff
 } from "lucide-react";
 import { clsx } from "clsx";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
 import { createId, fileToDataUrl } from "../../store/storeHelpers";
 import { formatShortDate, toDateInput, toInputDate } from "../../utils/date";
 import { priorityClasses } from "../../utils/constants";
-import { getEmbedUrl, sanitizeUrl } from "../../utils/helpers";
+import {
+  getEmbedUrl,
+  getNextChecklistSortMode,
+  normalizeChecklistSortMode,
+  sanitizeUrl,
+  sortChecklistItems
+} from "../../utils/helpers";
 import { useIsBlocked } from "../../hooks/useIsBlocked";
 import { IconButton, Badge, Checkbox } from "../ui";
 import { NoteBlock } from "./NoteBlock";
@@ -266,10 +275,46 @@ const TaskBlock = memo(function TaskBlock({ block }) {
 
 // ── Checklist block ─────────────────────────────────────────────
 
+const CHECKLIST_SORT_META = {
+  default: {
+    label: "Sort",
+    title: "Sort: Default order (click to show unchecked first)",
+    ariaLabel: "Sort checklist: Default order. Click to show unchecked items first.",
+    icon: ArrowUpDown,
+    variant: ""
+  },
+  unchecked: {
+    label: "Unchecked",
+    title: "Sorted: Unchecked first (click to show checked first)",
+    ariaLabel: "Sort checklist: Unchecked items first. Click to show checked items first.",
+    icon: ArrowUpNarrowWide,
+    variant: "primary"
+  },
+  checked: {
+    label: "Checked",
+    title: "Sorted: Checked first (click to restore default order)",
+    ariaLabel: "Sort checklist: Checked items first. Click to restore default order.",
+    icon: ArrowDownWideNarrow,
+    variant: "action"
+  }
+};
+
 const ChecklistBlock = memo(function ChecklistBlock({ block }) {
   const updateBlockContent = useAppStore((state) => state.updateBlockContent);
   const items = block.content.items ?? [];
+  const sortMode = normalizeChecklistSortMode(block.content.sortMode);
+  const displayedItems = useMemo(
+    () => sortChecklistItems(items, sortMode),
+    [items, sortMode]
+  );
   const updateItems = (nextItems) => void updateBlockContent(block.id, { items: nextItems });
+  const handleCycleSort = () => {
+    const nextSortMode = getNextChecklistSortMode(sortMode);
+    void updateBlockContent(block.id, { sortMode: nextSortMode });
+  };
+
+  const sortMeta = CHECKLIST_SORT_META[sortMode];
+  const SortIcon = sortMeta.icon;
 
   const completedCount = items.filter((item) => item.completed).length;
   const progress = items.length === 0 ? 0 : Math.round((completedCount / items.length) * 100);
@@ -283,12 +328,23 @@ const ChecklistBlock = memo(function ChecklistBlock({ block }) {
             style={{ width: `${progress}%`, transition: "width 0.3s ease" }}
           />
         </div>
-        <span className="text-xs font-black text-stone-500 dark:text-[#5a5650]">
+        <span className="shrink-0 tabular-nums text-xs font-black text-stone-500 dark:text-[#5a5650]">
           {progress}%
         </span>
+        <button
+          aria-label={sortMeta.ariaLabel}
+          className={clsx("nb-button checklist-sort-btn", sortMeta.variant)}
+          data-sort-mode={sortMode}
+          onClick={handleCycleSort}
+          title={sortMeta.title}
+          type="button"
+        >
+          <SortIcon className="shrink-0" size={14} />
+          <span>{sortMeta.label}</span>
+        </button>
       </div>
       <div className="grid gap-2">
-        {items.map((item, index) => (
+        {displayedItems.map((item, index) => (
           <div
             className={clsx(
               "checklist-item-row flex items-center gap-3 rounded-lg border-[3px] p-2 transition-all duration-150",

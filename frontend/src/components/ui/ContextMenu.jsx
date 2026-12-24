@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../store/useAppStore";
-import { sanitizeRichHtml } from "../../utils/helpers";
+import { sanitizeRichHtml, sortChecklistItems } from "../../utils/helpers";
 import {
   ArrowDown,
   ArrowUp,
@@ -208,7 +208,9 @@ export function ContextMenu() {
     } else if (block.type === "code") {
       text = block.content?.code || "";
     } else if (block.type === "checklist") {
-      text = (block.content?.items || []).map((i) => i.text).join("\n");
+      text = sortChecklistItems(block.content?.items || [], block.content?.sortMode)
+        .map((i) => i.text)
+        .join("\n");
     } else if (block.type === "link") {
       const links = block.content?.links;
       if (Array.isArray(links) && links.length > 0) {

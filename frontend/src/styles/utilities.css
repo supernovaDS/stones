@@ -342,6 +342,14 @@
       gap: 0.5rem !important;
     }
 
+    .nb-button.checklist-sort-btn {
+      width: 7rem !important;
+      min-height: 1.85rem !important;
+      height: 1.85rem !important;
+      padding: 0 0.5rem !important;
+      font-size: 0.7rem !important;
+    }
+
     /* Compact Link block items */
     .link-block-item {
       padding: 0.5rem !important;
@@ -443,6 +451,14 @@
       min-height: 2.25rem;
       padding: 0.4rem 0.65rem;
       font-size: 0.8rem;
+    }
+
+    .nb-button.checklist-sort-btn {
+      width: 6.75rem !important;
+      min-height: 1.8rem !important;
+      height: 1.8rem !important;
+      padding: 0 0.45rem !important;
+      font-size: 0.7rem !important;
     }
 
     .icon-button {
