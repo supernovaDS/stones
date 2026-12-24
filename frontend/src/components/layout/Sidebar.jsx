@@ -216,7 +216,7 @@ export function Sidebar({ isOpen, onClose, isHiddenDesktop }) {
         })}
       </nav>
 
-      <div className="sidebar-pages-header mx-4 mb-3 flex items-center justify-between border-t-4 border-black pt-4 dark:border-[#1e232a]">
+      <div className="sidebar-pages-header mx-4 mb-2 flex items-center justify-between border-t-4 border-black pt-4 dark:border-[#1e232a]">
         <p className="text-xs font-black uppercase tracking-wide text-stone-700 dark:text-[#7a7670]">
           Pages
         </p>
@@ -245,7 +245,7 @@ export function Sidebar({ isOpen, onClose, isHiddenDesktop }) {
         </div>
       </div>
 
-      <div className="sidebar-pages-list mx-4 flex min-h-[8rem] flex-1 flex-col gap-2 overflow-auto pb-2 pr-3">
+      <div className="sidebar-pages-list flex min-h-[8rem] flex-1 flex-col gap-2 overflow-auto px-4 pt-1 pb-2">
         {/* Unsectioned Pages */}
         {pagesBySection.unsectioned.map((page) => (
           <SidebarPageItem

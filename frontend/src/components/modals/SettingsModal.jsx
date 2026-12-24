@@ -1,8 +1,15 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { clsx } from "clsx";
 import { X, LogOut, User, Moon, Sun, Trash2, Archive } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useAuth } from "../../contexts/AuthContext";
 import { useAppStore } from "../../store/useAppStore";
 import { SyncStatusIndicator } from "../sync/SyncStatusIndicator";
+
+const DENSITY_TABS = [
+  { id: "comfortable", label: "Comfortable" },
+  { id: "compact", label: "Compact" }
+];
 
 export function SettingsModal({ syncStatus }) {
   const {
@@ -27,10 +34,41 @@ export function SettingsModal({ syncStatus }) {
     }))
   );
   const { user, signOut } = useAuth();
+  const tablistRef = useRef(null);
+  const tabRefs = useRef([]);
+  const activeDensityIdx = density === "compact" ? 1 : 0;
+  const prevDensityIdxRef = useRef(activeDensityIdx);
+  const [glider, setGlider] = useState({ ready: false, left: 0, right: 0, dir: "" });
+
+  useLayoutEffect(() => {
+    const syncGlider = (animate) => {
+      const tablist = tablistRef.current;
+      const activeTab = tabRefs.current[activeDensityIdx];
+      if (!tablist || !activeTab || tablist.clientWidth <= 0) return;
+
+      const left = activeTab.offsetLeft;
+      const right = Math.max(0, tablist.clientWidth - (activeTab.offsetLeft + activeTab.offsetWidth));
+      const prevIdx = prevDensityIdxRef.current;
+      const dir =
+        animate && activeDensityIdx !== prevIdx
+          ? activeDensityIdx > prevIdx
+            ? "dir-right"
+            : "dir-left"
+          : "";
+
+      prevDensityIdxRef.current = activeDensityIdx;
+      setGlider({ ready: true, left, right, dir });
+    };
+
+    syncGlider(true);
+    const onResize = () => syncGlider(false);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [activeDensityIdx]);
 
   return (
     <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}>
-      <div className="modal-card settings-modal-card w-[min(90vw,600px)] max-h-[90vh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card w-[min(90vw,600px)] max-h-[90vh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-2xl font-black">Settings</h2>
           <button
@@ -83,11 +121,11 @@ export function SettingsModal({ syncStatus }) {
                 <p className="text-xs font-bold text-stone-500 dark:text-[#7a7670]">Toggle light or dark interface</p>
               </div>
               <button
-                className="nb-button px-4 py-2"
+                className="nb-button settings-action-btn"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 type="button"
               >
-                {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+                {theme === "dark" ? <Sun size={16} className="shrink-0" /> : <Moon size={16} className="shrink-0" />}
                 {theme === "dark" ? "Light Mode" : "Dark Mode"}
               </button>
             </div>
@@ -95,25 +133,53 @@ export function SettingsModal({ syncStatus }) {
             <div className="settings-option-card flex flex-wrap items-center justify-between gap-3 rounded-xl border-[3px] border-[#111111] bg-white p-4 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
               <div>
                 <p className="text-base font-black">Layout Density</p>
-                <p className="text-xs font-bold text-stone-500 dark:text-[#7a7670]">Switch between bold comfortable and sleek compact style</p>
+                <p className="text-xs font-bold text-stone-500 dark:text-[#7a7670]">Toggle comfortable or compact style</p>
               </div>
-              <div className="st-segmented" role="group" aria-label="Layout density">
-                <button
-                  aria-pressed={density !== "compact"}
-                  data-density-option="comfortable"
-                  onClick={() => void setDensity("comfortable")}
-                  type="button"
+              <div className="st-tabs">
+                <div
+                  ref={tablistRef}
+                  className={clsx("st-tablist", glider.ready && "has-glider", glider.dir)}
+                  role="tablist"
+                  aria-label="Layout density"
+                  style={
+                    glider.ready
+                      ? {
+                          "--glider-left": `${glider.left}px`,
+                          "--glider-right": `${glider.right}px`
+                        }
+                      : undefined
+                  }
                 >
-                  Comfortable
-                </button>
-                <button
-                  aria-pressed={density === "compact"}
-                  data-density-option="compact"
-                  onClick={() => void setDensity("compact")}
-                  type="button"
-                >
-                  Compact
-                </button>
+                  <span className="st-tab-glider" aria-hidden="true" />
+                  {DENSITY_TABS.map((option, index) => {
+                    const isSelected = activeDensityIdx === index;
+                    return (
+                      <button
+                        key={option.id}
+                        ref={(el) => {
+                          tabRefs.current[index] = el;
+                        }}
+                        aria-selected={isSelected}
+                        className="st-tab"
+                        data-density-option={option.id}
+                        onClick={() => void setDensity(option.id)}
+                        onKeyDown={(event) => {
+                          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                          event.preventDefault();
+                          const delta = event.key === "ArrowRight" ? 1 : -1;
+                          const nextIdx = (index + delta + DENSITY_TABS.length) % DENSITY_TABS.length;
+                          void setDensity(DENSITY_TABS[nextIdx].id);
+                          tabRefs.current[nextIdx]?.focus();
+                        }}
+                        role="tab"
+                        tabIndex={isSelected ? 0 : -1}
+                        type="button"
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
@@ -124,7 +190,7 @@ export function SettingsModal({ syncStatus }) {
             Data & Storage
           </p>
           <div className="grid gap-3">
-            <div className="settings-option-card flex items-center justify-between rounded-xl border-[3px] border-[#111111] bg-white p-4 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
+            <div className="settings-option-card flex flex-wrap items-center justify-between gap-3 rounded-xl border-[3px] border-[#111111] bg-white p-4 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-base font-black">Archived Pages</p>
@@ -137,7 +203,7 @@ export function SettingsModal({ syncStatus }) {
                 <p className="text-xs font-bold text-stone-500 dark:text-[#7a7670]">View and restore archived pages</p>
               </div>
               <button
-                className="nb-button px-4 py-2 flex items-center gap-1.5"
+                className="nb-button settings-action-btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
@@ -146,17 +212,17 @@ export function SettingsModal({ syncStatus }) {
                 }}
                 type="button"
               >
-                <Archive size={16} /> Open Archive
+                <Archive size={16} className="shrink-0" /> Open Archive
               </button>
             </div>
 
-            <div className="settings-option-card flex items-center justify-between rounded-xl border-[3px] border-[#111111] bg-white p-4 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
+            <div className="settings-option-card flex flex-wrap items-center justify-between gap-3 rounded-xl border-[3px] border-[#111111] bg-white p-4 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
               <div>
                 <p className="text-base font-black">Recycle Bin</p>
                 <p className="text-xs font-bold text-stone-500 dark:text-[#7a7670]">View and restore recently deleted pages</p>
               </div>
               <button
-                className="nb-button px-4 py-2 flex items-center gap-1.5"
+                className="nb-button settings-action-btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
@@ -165,7 +231,7 @@ export function SettingsModal({ syncStatus }) {
                 }}
                 type="button"
               >
-                <Trash2 size={16} /> Open Bin
+                <Trash2 size={16} className="shrink-0" /> Open Bin
               </button>
             </div>
           </div>
