@@ -36,6 +36,10 @@ jobs:
           mkdir -p _site
           cp design-system/.nojekyll \
             design-system/index.html \
+            design-system/404.html \
+            design-system/robots.txt \
+            design-system/sitemap.xml \
+            design-system/site.webmanifest \
             design-system/tokens.css \
             design-system/tokens.json \
             design-system/components.css \

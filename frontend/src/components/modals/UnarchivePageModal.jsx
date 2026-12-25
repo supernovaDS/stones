@@ -246,7 +246,12 @@ export function UnarchivePageModal() {
                   type="text"
                   placeholder="Enter section name..."
                   value={newSectionTitle}
-                  onChange={(e) => setNewSectionTitle(e.target.value)}
+                  onChange={(e) => {
+                    setNewSectionTitle(e.target.value);
+                    if (error) setError("");
+                  }}
+                  aria-invalid={Boolean(error && destinationMode === "new")}
+                  aria-describedby={error && destinationMode === "new" ? "unarchive-error" : undefined}
                   autoFocus
                   className="nb-input w-full px-3 py-1.5 text-sm font-bold"
                 />
@@ -255,7 +260,7 @@ export function UnarchivePageModal() {
           </label>
 
           {error && (
-            <p className="text-xs font-black text-red-500 mt-1">{error}</p>
+            <p id="unarchive-error" className="st-field-error mt-1" role="alert">{error}</p>
           )}
 
           <div className="mt-4 flex items-center justify-end gap-2">

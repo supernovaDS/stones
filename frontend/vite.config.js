@@ -17,22 +17,44 @@ export default defineConfig({
         name: "Stones",
         short_name: "Stones",
         description: "Offline-first task, notes, planning, and workspace app.",
-        theme_color: "#f4f6f2",
-        background_color: "#f4f6f2",
+        theme_color: "#fff7e8",
+        background_color: "#fff7e8",
         display: "standalone",
         icons: [
           {
-            src: "/stones_logo_2.png",
+            src: "/icon-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any"
+          },
+          {
+            src: "/icon-512.png",
             sizes: "512x512",
             type: "image/png",
-            purpose: "any maskable"
+            purpose: "any"
+          },
+          {
+            src: "/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable"
           }
         ]
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webmanifest}"],
         navigateFallback: "index.html",
-        navigateFallbackDenylist: [/^\/rest\/v1/, /^\/auth\/v1/, /^\/storage\/v1/, /supabase/],
+        navigateFallbackDenylist: [
+          /^\/rest\/v1/,
+          /^\/auth\/v1/,
+          /^\/storage\/v1/,
+          /supabase/,
+          /^\/privacy(?:\.html)?$/,
+          /^\/terms(?:\.html)?$/,
+          /^\/404(?:\.html)?$/,
+          /^\/robots\.txt$/,
+          /^\/sitemap\.xml$/
+        ],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,

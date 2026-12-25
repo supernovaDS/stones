@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Stones</title>
+  <meta name="description" content="How Stones handles your notes, tasks, local IndexedDB storage, Google OAuth, and optional Supabase cloud sync." />
+  <meta name="theme-color" content="#fff7e8" />
+  <link rel="canonical" href="https://stones-drab.vercel.app/privacy.html" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Privacy Policy — Stones" />
+  <meta property="og:description" content="How Stones handles your notes, tasks, local storage, and optional cloud sync." />
+  <meta property="og:url" content="https://stones-drab.vercel.app/privacy.html" />
+  <meta property="og:image" content="https://stones-drab.vercel.app/og-image.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: linear-gradient(135deg, #fff7e8 0%, #f8efe0 52%, #fff2c9 100%);
+      --card: #fffdf6;
+      --surface: #ffffff;
+      --ink: #15120f;
+      --muted: #57534e;
+      --border: #111111;
+      --shadow: #111111;
+      --yellow: #ffdc4a;
+      --mint: #2ef2a6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: linear-gradient(135deg, #08090b 0%, #0a0c0f 52%, #08090b 100%);
+        --card: #0c0e11;
+        --surface: #12151a;
+        --ink: #c8c3ba;
+        --muted: #9a958d;
+        --border: #1e232a;
+        --shadow: #000000;
+        --yellow: #7a6200;
+        --mint: #0a6b42;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      padding: 1.5rem 1rem 3.5rem;
+      line-height: 1.65;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+      text-decoration: none;
+      color: var(--ink);
+      font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 7px;
+      border: 3px solid var(--border);
+      box-shadow: 3px 3px 0 var(--shadow);
+      object-fit: cover;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.5rem;
+      padding: 0.45rem 0.95rem;
+      border: 3px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 0.85rem;
+      text-decoration: none;
+      box-shadow: 4px 4px 0 var(--shadow);
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+    .btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 var(--shadow);
+    }
+    .card {
+      background: var(--card);
+      border: 4px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 9px 9px 0 var(--shadow);
+      padding: clamp(1.4rem, 4vw, 2.25rem);
+    }
+    .kicker {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      background: var(--yellow);
+      color: #111111;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 2px 2px 0 var(--shadow);
+    }
+    @media (prefers-color-scheme: dark) {
+      .kicker { color: #ffffff; }
+    }
+    h1 {
+      font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font-size: clamp(1.85rem, 4vw, 2.4rem);
+      line-height: 1.15;
+      margin: 0.85rem 0 0.4rem;
+    }
+    .updated {
+      margin: 0 0 1.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    h2 {
+      font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font-size: 1.2rem;
+      margin: 1.75rem 0 0.5rem;
+      padding-top: 1.1rem;
+      border-top: 2px dashed var(--border);
+    }
+    p, li {
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    ul {
+      padding-left: 1.25rem;
+      margin: 0.5rem 0 1rem;
+    }
+    li { margin-bottom: 0.4rem; }
+    a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+    .footer {
+      margin-top: 1.75rem;
+      padding-top: 1.1rem;
+      border-top: 2px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .footer nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <img src="/stones_logo_2.png" alt="Stones logo" width="40" height="40" />
+        <span>Stones</span>
+      </a>
+      <a class="btn" href="/">Back to App</a>
+    </header>
+
+    <main class="card">
+      <span class="kicker">Legal · Privacy</span>
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: December 24, 2026</p>
+
+      <p>
+        Stones is an offline-first workspace for notes, tasks, recurring schedules, calendars, and habit analytics.
+        This policy explains what information is processed when you use Stones, where it is stored, and how you control it.
+      </p>
+
+      <h2>1. Data You Create &amp; Local Storage</h2>
+      <p>
+        Every workspace, section, page, note, task, checklist, link, and image you create is stored locally in your
+        browser using <strong>IndexedDB</strong> so Stones works offline with near-instant responsiveness.
+        UI preferences (such as Light/Dark theme and Comfortable/Compact density) are also stored locally on your device.
+      </p>
+
+      <h2>2. Account Information &amp; Cloud Sync</h2>
+      <p>When you sign in to enable multi-device cloud synchronization:</p>
+      <ul>
+        <li><strong>Authentication:</strong> You may sign in with an email and password or via <strong>Google OAuth</strong> through Supabase Auth. We receive your email address and authentication identifier solely to authenticate your account and isolate your workspace data.</li>
+        <li><strong>Synced Workspace Data:</strong> Your pages, sections, blocks, tasks, and preferences are synced to our Supabase database so they stay consistent across your signed-in devices.</li>
+        <li><strong>Multi-Account Isolation:</strong> When you sign out or switch accounts, Stones cancels pending syncs and wipes the local browser database so data from one account is never exposed to another.</li>
+      </ul>
+
+      <h2>3. Cookies &amp; Tracking</h2>
+      <p>
+        Stones does <strong>not</strong> use third-party advertising networks, cross-site trackers, or marketing cookies.
+        Browser storage is used strictly for functional operation (offline data persistence, authentication sessions, and UI preferences).
+      </p>
+
+      <h2>4. Third-Party Services &amp; Embeds</h2>
+      <ul>
+        <li><strong>Supabase:</strong> Provides authentication and cloud database sync when you choose to sign in.</li>
+        <li><strong>Google OAuth:</strong> Used only when you click "Continue with Google" to sign in.</li>
+        <li><strong>Vercel:</strong> Hosts the Stones web application and serves static assets.</li>
+        <li><strong>Optional Link Embeds:</strong> If you explicitly enable an embedded preview inside a Multi-Link block (such as YouTube, Spotify, Instagram, or Google Drive), your browser loads that iframe directly from the linked provider under their privacy policy.</li>
+      </ul>
+
+      <h2>5. Your Controls &amp; Deletion</h2>
+      <ul>
+        <li>You can edit, archive, or permanently delete pages and blocks directly inside Stones (including via Settings &rarr; Recycle Bin).</li>
+        <li>Signing out clears local browser workspace data immediately.</li>
+        <li>To request full account and cloud-data deletion, open a request via our support contact channel below.</li>
+      </ul>
+
+      <h2>6. Contact</h2>
+      <p>
+        Questions, privacy inquiries, or deletion requests can be submitted through the Stones repository support tracker at
+        <a href="https://github.com/supernovaDS/stones/issues" target="_blank" rel="noopener noreferrer">github.com/supernovaDS/stones/issues</a>.
+      </p>
+
+      <footer class="footer">
+        <span>Stones Workspace</span>
+        <nav aria-label="Legal navigation">
+          <a href="/">Open App</a>
+          <a href="/terms.html">Terms of Service</a>
+          <a href="https://supernovads.github.io/stones/" target="_blank" rel="noopener noreferrer">Design System</a>
+        </nav>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

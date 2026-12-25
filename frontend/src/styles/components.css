@@ -458,6 +458,81 @@
     background: var(--dark-highlight);
   }
 
+  .nb-input.is-error,
+  .nb-input[aria-invalid="true"],
+  .nb-select.is-error,
+  .nb-select[aria-invalid="true"],
+  .nb-textarea.is-error,
+  .nb-textarea[aria-invalid="true"] {
+    border-color: #d92d35;
+    background: #fff1f2;
+    box-shadow: 0 0 0 var(--st-bw-extra) #d92d35, 4px 4px 0 var(--st-bw-extra) #d92d35;
+  }
+
+  .nb-input.is-error:focus,
+  .nb-input.is-error:focus-within,
+  .nb-input[aria-invalid="true"]:focus,
+  .nb-select.is-error:focus,
+  .nb-select[aria-invalid="true"]:focus,
+  .nb-textarea.is-error:focus,
+  .nb-textarea[aria-invalid="true"]:focus {
+    transform: translate(-2px, -2px);
+    border-color: #d92d35;
+    background: #ffe4e6;
+    box-shadow: 0 0 0 var(--st-bw-extra) #d92d35, 6px 6px 0 var(--st-bw-extra) #d92d35;
+  }
+
+  .dark .nb-input.is-error,
+  .dark .nb-input[aria-invalid="true"],
+  .dark .nb-select.is-error,
+  .dark .nb-select[aria-invalid="true"],
+  .dark .nb-textarea.is-error,
+  .dark .nb-textarea[aria-invalid="true"] {
+    border-color: #ff5a5f;
+    background: #230c0e;
+    color: var(--dark-text);
+    box-shadow: var(--st-shadow-sm);
+  }
+
+  .dark .nb-input.is-error:focus,
+  .dark .nb-input.is-error:focus-within,
+  .dark .nb-input[aria-invalid="true"]:focus,
+  .dark .nb-select.is-error:focus,
+  .dark .nb-select[aria-invalid="true"]:focus,
+  .dark .nb-textarea.is-error:focus,
+  .dark .nb-textarea[aria-invalid="true"]:focus {
+    border-color: #ff8a8e;
+    background: #2e1114;
+    box-shadow: var(--st-shadow-md);
+  }
+
+  .st-field-error {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 800;
+    line-height: 1.35;
+    color: #b42318;
+  }
+
+  .dark .st-field-error {
+    color: #ff8a8e;
+  }
+
+  .st-field-hint {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #57534e;
+  }
+
+  .dark .st-field-hint {
+    color: #9a958d;
+  }
+
   .st-tabs {
     display: flex;
     flex-direction: column;

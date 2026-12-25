@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — Stones</title>
+  <meta name="description" content="Terms of Service for using the Stones offline-first productivity workspace and cloud sync." />
+  <meta name="theme-color" content="#fff7e8" />
+  <link rel="canonical" href="https://stones-drab.vercel.app/terms.html" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Terms of Service — Stones" />
+  <meta property="og:description" content="Terms governing your use of the Stones workspace and optional cloud synchronization." />
+  <meta property="og:url" content="https://stones-drab.vercel.app/terms.html" />
+  <meta property="og:image" content="https://stones-drab.vercel.app/og-image.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: linear-gradient(135deg, #fff7e8 0%, #f8efe0 52%, #fff2c9 100%);
+      --card: #fffdf6;
+      --surface: #ffffff;
+      --ink: #15120f;
+      --muted: #57534e;
+      --border: #111111;
+      --shadow: #111111;
+      --yellow: #ffdc4a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: linear-gradient(135deg, #08090b 0%, #0a0c0f 52%, #08090b 100%);
+        --card: #0c0e11;
+        --surface: #12151a;
+        --ink: #c8c3ba;
+        --muted: #9a958d;
+        --border: #1e232a;
+        --shadow: #000000;
+        --yellow: #7a6200;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      padding: 1.5rem 1rem 3.5rem;
+      line-height: 1.65;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+      text-decoration: none;
+      color: var(--ink);
+      font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 7px;
+      border: 3px solid var(--border);
+      box-shadow: 3px 3px 0 var(--shadow);
+      object-fit: cover;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.5rem;
+      padding: 0.45rem 0.95rem;
+      border: 3px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 0.85rem;
+      text-decoration: none;
+      box-shadow: 4px 4px 0 var(--shadow);
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+    .btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 var(--shadow);
+    }
+    .card {
+      background: var(--card);
+      border: 4px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 9px 9px 0 var(--shadow);
+      padding: clamp(1.4rem, 4vw, 2.25rem);
+    }
+    .kicker {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      background: var(--yellow);
+      color: #111111;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 2px 2px 0 var(--shadow);
+    }
+    @media (prefers-color-scheme: dark) {
+      .kicker { color: #ffffff; }
+    }
+    h1 {
+      font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font-size: clamp(1.85rem, 4vw, 2.4rem);
+      line-height: 1.15;
+      margin: 0.85rem 0 0.4rem;
+    }
+    .updated {
+      margin: 0 0 1.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    h2 {
+      font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font-size: 1.2rem;
+      margin: 1.75rem 0 0.5rem;
+      padding-top: 1.1rem;
+      border-top: 2px dashed var(--border);
+    }
+    p, li {
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    ul {
+      padding-left: 1.25rem;
+      margin: 0.5rem 0 1rem;
+    }
+    li { margin-bottom: 0.4rem; }
+    a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+    .footer {
+      margin-top: 1.75rem;
+      padding-top: 1.1rem;
+      border-top: 2px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .footer nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <img src="/stones_logo_2.png" alt="Stones logo" width="40" height="40" />
+        <span>Stones</span>
+      </a>
+      <a class="btn" href="/">Back to App</a>
+    </header>
+
+    <main class="card">
+      <span class="kicker">Legal · Terms</span>
+      <h1>Terms of Service</h1>
+      <p class="updated">Last updated: December 24, 2026</p>
+
+      <p>
+        By accessing or using Stones ("the Service"), you agree to these Terms of Service. If you do not agree, please do not use the Service.
+      </p>
+
+      <h2>1. Your Content &amp; Ownership</h2>
+      <p>
+        You retain full ownership of all notes, tasks, checklists, images, and other content you create or upload to Stones.
+        You grant Stones only the limited permission needed to store, render, and synchronize your content across your signed-in devices.
+      </p>
+
+      <h2>2. Accounts &amp; Security</h2>
+      <ul>
+        <li>You are responsible for keeping your sign-in credentials secure and for activity occurring under your account.</li>
+        <li>You agree not to use the Service to store illegal content, distribute malware, or attempt to disrupt or bypass the application's security or infrastructure.</li>
+      </ul>
+
+      <h2>3. Availability &amp; Backups</h2>
+      <p>
+        Stones is built offline-first with local IndexedDB persistence and cloud synchronization, and is provided on an
+        <strong>"as is"</strong> and <strong>"as available"</strong> basis without warranties of any kind.
+        While we work to keep sync reliable, you should maintain independent backups of any critical information.
+      </p>
+
+      <h2>4. Service Changes</h2>
+      <p>
+        We may update, improve, or discontinue features of Stones over time. Material updates to these Terms will be reflected by the "Last updated" date above.
+      </p>
+
+      <h2>5. Limitation of Liability</h2>
+      <p>
+        To the maximum extent permitted by applicable law, Stones and its maintainers are not liable for any indirect,
+        incidental, special, or consequential damages, or any loss of data resulting from your use of or inability to use the Service.
+      </p>
+
+      <h2>6. Contact &amp; Support</h2>
+      <p>
+        For support, bug reports, or questions about these Terms, please reach out via
+        <a href="https://github.com/supernovaDS/stones/issues" target="_blank" rel="noopener noreferrer">github.com/supernovaDS/stones/issues</a>.
+      </p>
+
+      <footer class="footer">
+        <span>Stones Workspace</span>
+        <nav aria-label="Legal navigation">
+          <a href="/">Open App</a>
+          <a href="/privacy.html">Privacy Policy</a>
+          <a href="https://supernovads.github.io/stones/" target="_blank" rel="noopener noreferrer">Design System</a>
+        </nav>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

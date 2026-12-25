@@ -61,6 +61,7 @@ export function RecurringTasksModal({ onClose }) {
   const [endDate, setEndDate] = useState("");
   const [deadlineTime, setDeadlineTime] = useState("");
   const [subtasks, setSubtasks] = useState([]);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Delete modal states
   const [deletingTemplateId, setDeletingTemplateId] = useState(null);
@@ -81,6 +82,7 @@ export function RecurringTasksModal({ onClose }) {
     setEndDate("");
     setDeadlineTime("");
     setSubtasks([]);
+    setFieldErrors({});
   };
 
   useEffect(() => {
@@ -156,14 +158,22 @@ export function RecurringTasksModal({ onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const nextErrors = {};
     if (!title.trim()) {
-      setError("Please enter a task title.");
-      return;
+      nextErrors.title = "Please enter a task title.";
+    }
+    if (!startDate) {
+      nextErrors.startDate = "Please select a start date.";
     }
     if (endDate && startDate && endDate < startDate) {
-      setError("End date cannot be earlier than start date.");
+      nextErrors.endDate = "End date cannot be earlier than start date.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setError(nextErrors.title || nextErrors.startDate || nextErrors.endDate);
       return;
     }
+    setFieldErrors({});
 
     const cleanSubtasks = subtasks
       .map((s) => ({
@@ -238,7 +248,12 @@ export function RecurringTasksModal({ onClose }) {
           <RecurringTaskForm
             isEditing={Boolean(editingRepeatedTaskId)}
             title={title}
-            onTitleChange={setTitle}
+            onTitleChange={(val) => {
+              setTitle(val);
+              if (fieldErrors.title) {
+                setFieldErrors((prev) => ({ ...prev, title: undefined }));
+              }
+            }}
             notes={notes}
             onNotesChange={setNotes}
             priority={priority}
@@ -251,15 +266,26 @@ export function RecurringTasksModal({ onClose }) {
             customUnit={customUnit}
             onCustomUnitChange={setCustomUnit}
             startDate={startDate}
-            onStartDateChange={setStartDate}
+            onStartDateChange={(val) => {
+              setStartDate(val);
+              if (fieldErrors.startDate || fieldErrors.endDate) {
+                setFieldErrors((prev) => ({ ...prev, startDate: undefined, endDate: undefined }));
+              }
+            }}
             endDate={endDate}
-            onEndDateChange={setEndDate}
+            onEndDateChange={(val) => {
+              setEndDate(val);
+              if (fieldErrors.endDate) {
+                setFieldErrors((prev) => ({ ...prev, endDate: undefined }));
+              }
+            }}
             deadlineTime={deadlineTime}
             onDeadlineTimeChange={setDeadlineTime}
             subtasks={subtasks}
             onAddSubtask={handleAddSubtask}
             onUpdateSubtask={handleUpdateSubtask}
             onDeleteSubtask={handleDeleteSubtask}
+            fieldErrors={fieldErrors}
             onCancel={handleCloseForm}
             onSubmit={handleSubmit}
           />

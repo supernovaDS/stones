@@ -5,8 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#faf7f2" />
   <meta name="description" content="Design tokens, UI components, and upcoming interface patterns for Stones." />
-  <title>Stones Design System</title>
-  <link rel="icon" type="image/png" href="./assets/stones_logo_2.png" />
+  <title>Stones Design System — Tokens &amp; Components</title>
+  <link rel="canonical" href="https://supernovads.github.io/stones/" />
+  <link rel="icon" href="./assets/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="manifest" href="./site.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Stones Design System" />
+  <meta property="og:url" content="https://supernovads.github.io/stones/" />
+  <meta property="og:title" content="Stones Design System — Tokens &amp; Components" />
+  <meta property="og:description" content="Interface tokens, Neo-Brutalist primitives, dark-mode contrast specs, and interactive UI patterns for Stones." />
+  <meta property="og:image" content="https://supernovads.github.io/stones/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Stones Design System preview showing semantic color accents, button primitives, and light/dark surfaces" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Stones Design System — Tokens &amp; Components" />
+  <meta name="twitter:description" content="Interface tokens, Neo-Brutalist primitives, and interactive UI patterns for Stones." />
+  <meta name="twitter:image" content="https://supernovads.github.io/stones/assets/og-image.png" />
+  <meta name="twitter:image:alt" content="Stones Design System preview" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -121,7 +140,7 @@
             <button type="button" id="density-compact" aria-pressed="false" data-density-btn="compact">Compact</button>
           </div>
           <button id="theme-toggle-btn" class="ds-ctrl-btn" type="button" aria-label="Toggle dark mode">Dark mode</button>
-          <a class="ds-ctrl-btn" href="./tokens.json" download="stones-tokens.json">
+          <a class="ds-ctrl-btn" href="./tokens.json" download="stones-tokens.json" aria-label="Download tokens.json" title="Download tokens.json">
             <svg class="ds-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span>tokens.json</span>
           </a>
@@ -625,19 +644,26 @@
             <div class="ds-specimen">
               <div class="ds-specimen-head">
                 <div>
-                  <h3 class="ds-specimen-title">Inputs, Selects &amp; Checkboxes</h3>
-                  <p class="ds-specimen-sub">Focus a field to preview the light-mode yellow tint</p>
+                  <h3 class="ds-specimen-title">Inputs, Validation Errors &amp; Checkboxes</h3>
+                  <p class="ds-specimen-sub">Focus a field for yellow tint; type in the error field or toggle validation state</p>
                 </div>
                 <button class="ds-ctrl-btn" type="button" data-toggle-code="code-inputs">Code</button>
               </div>
               <div class="ds-specimen-body">
                 <div class="ds-row">
-                  <input class="nb-input" type="text" placeholder="Task title..." style="flex:1; min-width:150px;" />
+                  <input class="nb-input" type="text" placeholder="Task title..." aria-label="Sample task title" style="flex:1; min-width:150px;" />
                   <select class="nb-select" aria-label="Priority select" style="width:auto;">
                     <option>High Priority</option>
                     <option selected>Medium Priority</option>
                     <option>Low Priority</option>
                   </select>
+                </div>
+                <div class="st-field">
+                  <div class="ds-row" style="align-items:stretch;">
+                    <input id="demo-error-input" class="nb-input is-error" type="email" value="not-an-email" aria-label="Validation error example" aria-invalid="true" aria-describedby="demo-error-msg" style="flex:1; min-width:160px;" />
+                    <button id="demo-error-toggle" class="nb-button sm" type="button">Mark valid</button>
+                  </div>
+                  <p id="demo-error-msg" class="st-field-error" role="alert">Enter a valid email address to continue.</p>
                 </div>
                 <div class="ds-row">
                   <label class="st-checkbox">
@@ -658,6 +684,8 @@
                 </div>
               </div>
               <pre id="code-inputs" class="ds-code-drawer" hidden>&lt;input class="nb-input" placeholder="Task title..." /&gt;
+&lt;input class="nb-input" aria-invalid="true" aria-describedby="email-err" /&gt;
+&lt;p id="email-err" class="st-field-error" role="alert"&gt;Enter a valid email address.&lt;/p&gt;
 &lt;select class="nb-select"&gt;&lt;option&gt;Medium Priority&lt;/option&gt;&lt;/select&gt;
 &lt;Checkbox checked={done} onChange={toggle} /&gt;</pre>
             </div>
@@ -1870,6 +1898,7 @@ await enqueueMutations([{ entity: "block", entityId: id, operation: "upsert", pa
           <div class="ds-row" style="gap:1rem;">
             <a href="https://stones-drab.vercel.app" target="_blank" rel="noopener noreferrer">Stones App</a>
             <a href="https://github.com/supernovaDS/stones" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+            <a href="https://github.com/supernovaDS/stones/issues" target="_blank" rel="noopener noreferrer">Contact &amp; Issues</a>
             <a href="./tokens.json" download="stones-tokens.json">tokens.json</a>
           </div>
         </footer>

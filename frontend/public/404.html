@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found · Stones</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#fff7e8" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: linear-gradient(135deg, #fff7e8 0%, #f8efe0 52%, #fff2c9 100%);
+      --card: #fffdf6;
+      --ink: #15120f;
+      --muted: #57534e;
+      --border: #111111;
+      --shadow: #111111;
+      --yellow: #ffdc4a;
+      --mint: #2ef2a6;
+      --btn: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: linear-gradient(135deg, #08090b 0%, #0a0c0f 52%, #08090b 100%);
+        --card: #0c0e11;
+        --ink: #c8c3ba;
+        --muted: #9a958d;
+        --border: #1e232a;
+        --shadow: #000000;
+        --yellow: #7a6200;
+        --mint: #0a6b42;
+        --btn: #12151a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    .card {
+      width: min(94vw, 480px);
+      background: var(--card);
+      border: 4px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 10px 10px 0 var(--shadow);
+      padding: 2rem;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    .logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 8px;
+      border: 3px solid var(--border);
+      box-shadow: 4px 4px 0 var(--shadow);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .pill {
+      display: inline-block;
+      padding: 0.25rem 0.65rem;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--yellow);
+      color: #111111;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 2px 2px 0 var(--shadow);
+    }
+    @media (prefers-color-scheme: dark) {
+      .pill { color: #ffffff; }
+    }
+    h1 {
+      font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font-size: clamp(1.75rem, 4vw, 2.2rem);
+      line-height: 1.15;
+      margin: 0.5rem 0 0.75rem;
+    }
+    p {
+      margin: 0 0 1.5rem;
+      color: var(--muted);
+      font-weight: 600;
+      line-height: 1.55;
+      font-size: 0.95rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.75rem;
+      padding: 0.55rem 1.05rem;
+      border: 3px solid var(--border);
+      border-radius: 7px;
+      background: var(--btn);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 0.9rem;
+      text-decoration: none;
+      box-shadow: 4px 4px 0 var(--shadow);
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+    .btn.primary {
+      background: var(--mint);
+      color: #111111;
+    }
+    @media (prefers-color-scheme: dark) {
+      .btn.primary { color: #ffffff; }
+    }
+    .btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 var(--shadow);
+    }
+    .btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--shadow);
+    }
+    .links {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 2px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .links a {
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .links a:hover { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="head">
+      <img class="logo" src="/stones_logo_2.png" alt="Stones logo" width="52" height="52" />
+      <span class="pill">Error 404</span>
+    </div>
+    <h1>Page not found</h1>
+    <p>That route does not exist in Stones. Head back to your workspace or open the design system docs.</p>
+    <div class="actions">
+      <a class="btn primary" href="/">Back to Stones</a>
+      <a class="btn" href="https://supernovads.github.io/stones/" rel="noopener noreferrer">Design System</a>
+    </div>
+    <nav class="links" aria-label="Legal and support">
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="https://github.com/supernovaDS/stones/issues" target="_blank" rel="noopener noreferrer">Support &amp; Issues</a>
+    </nav>
+  </main>
+</body>
+</html>

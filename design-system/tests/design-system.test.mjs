@@ -162,7 +162,47 @@ test("GitHub Pages workflow stages only static web assets and uses Node 24 offic
   assert.ok(workflow.includes("actions/upload-pages-artifact@v5"));
   assert.ok(workflow.includes("actions/deploy-pages@v5"));
   assert.ok(workflow.includes("path: \"./_site\""));
+  assert.ok(workflow.includes("design-system/404.html"));
+  assert.ok(workflow.includes("design-system/robots.txt"));
+  assert.ok(workflow.includes("design-system/sitemap.xml"));
+  assert.ok(workflow.includes("design-system/site.webmanifest"));
   assert.ok(!workflow.includes("design-system/tests"), "Workflow must not copy tests into _site");
+});
+
+test("design-system ships SEO metadata, favicons, OG image, 404, robots/sitemap, sticky mobile topbar, and error input CSS", () => {
+  const html = readDs("index.html");
+  const docsCss = readDs("docs.css");
+  const compCss = readDs("components.css");
+
+  assert.ok(html.includes('rel="canonical"'));
+  assert.ok(html.includes('property="og:image"'));
+  assert.ok(html.includes('name="twitter:card"'));
+  assert.ok(html.includes('rel="apple-touch-icon"'));
+  assert.ok(html.includes('rel="manifest"'));
+
+  for (const rel of [
+    "404.html",
+    "robots.txt",
+    "sitemap.xml",
+    "site.webmanifest",
+    "assets/og-image.png",
+    "assets/favicon.ico",
+    "assets/favicon-32x32.png",
+    "assets/favicon-16x16.png",
+    "assets/apple-touch-icon.png",
+    "assets/icon-192.png",
+    "assets/icon-512.png"
+  ]) {
+    assert.ok(fs.existsSync(path.join(dsRoot, rel)), `Missing design-system asset: ${rel}`);
+  }
+
+  // Mobile breakpoint <= 640px keeps .ds-topbar sticky
+  const mobileSlice = docsCss.slice(docsCss.indexOf("@media (max-width: 640px)"));
+  assert.match(mobileSlice, /\.ds-topbar\s*\{[^}]*position:\s*sticky;/);
+
+  // Input validation error styles exist
+  assert.ok(compCss.includes('.nb-input[aria-invalid="true"]'));
+  assert.ok(compCss.includes(".st-field-error"));
 });
 
 test("interactive design-system studio works end-to-end in JSDOM", async () => {
@@ -428,6 +468,20 @@ test("interactive design-system studio works end-to-end in JSDOM", async () => {
     }
     assert.ok(doc.querySelectorAll("#toast-region .st-toast").length <= 3);
     assert.ok(doc.querySelectorAll("#toast-region .st-toast").length > 0);
+
+    // Core Primitives: Input Validation Error State toggles cleanly
+    const errInput = doc.getElementById("demo-error-input");
+    const errMsg = doc.getElementById("demo-error-msg");
+    const errToggle = doc.getElementById("demo-error-toggle");
+    assert.equal(errInput.getAttribute("aria-invalid"), "true");
+    assert.equal(errMsg.hidden, false);
+    errToggle.click();
+    assert.equal(errInput.getAttribute("aria-invalid"), "false");
+    assert.equal(errMsg.hidden, true);
+    errInput.value = "bad-email";
+    errInput.dispatchEvent(new dom.window.Event("input"));
+    assert.equal(errInput.getAttribute("aria-invalid"), "true");
+    assert.equal(errMsg.hidden, false);
   } finally {
     dom.window.close();
     globalThis.window = prevWindow;
