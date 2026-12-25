@@ -1209,7 +1209,11 @@ describe("UI Components & Modals", () => {
     });
 
     const aside = container.querySelector("aside");
-    // Sidebar displays ONLY active section ("General") pages, not Projects or Unsectioned
+    // Sidebar displays Tasks/Calendar/Insights (no redundant Workspace button) + Pages + ONLY active section pages
+    expect(aside.querySelector("nav").textContent).not.toContain("Workspace");
+    expect(aside.querySelector("nav").textContent).toContain("Tasks");
+    expect(aside.querySelector("nav").textContent).toContain("Calendar");
+    expect(aside.querySelector("nav").textContent).toContain("Insights");
     expect(aside.textContent).toContain("Pages");
     expect(aside.textContent).toContain("General");
     expect(aside.textContent).toContain("hackathons");
