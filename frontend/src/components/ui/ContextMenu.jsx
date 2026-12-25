@@ -15,7 +15,9 @@ import {
   Plus,
   Check,
   XCircle,
-  PanelRight
+  PanelRight,
+  Eye,
+  EyeOff
 } from "lucide-react";
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "password"]);
@@ -102,7 +104,8 @@ export function ContextMenu() {
     setError,
     toggleTask,
     toggleFailTask,
-    setSelectedTask
+    setSelectedTask,
+    updateBlockContent
   } = useAppStore(
     useShallow((state) => ({
       hideContextMenu: state.hideContextMenu,
@@ -115,7 +118,8 @@ export function ContextMenu() {
       setError: state.setError,
       toggleTask: state.toggleTask,
       toggleFailTask: state.toggleFailTask,
-      setSelectedTask: state.setSelectedTask
+      setSelectedTask: state.setSelectedTask,
+      updateBlockContent: state.updateBlockContent
     }))
   );
 
@@ -208,9 +212,9 @@ export function ContextMenu() {
     } else if (block.type === "code") {
       text = block.content?.code || "";
     } else if (block.type === "checklist") {
-      text = sortChecklistItems(block.content?.items || [], block.content?.sortMode)
-        .map((i) => i.text)
-        .join("\n");
+      const ordered = sortChecklistItems(block.content?.items || [], block.content?.sortMode);
+      const visible = block.content?.hideChecked ? ordered.filter((i) => !i.completed) : ordered;
+      text = visible.map((i) => i.text).join("\n");
     } else if (block.type === "link") {
       const links = block.content?.links;
       if (Array.isArray(links) && links.length > 0) {
@@ -304,6 +308,8 @@ export function ContextMenu() {
 
   const isEditableBlock = ["note", "title", "link", "code", "checklist"].includes(block.type);
   const isTaskBlock = block.type === "task";
+  const isChecklistBlock = block.type === "checklist";
+  const hideCheckedItems = Boolean(block.content?.hideChecked);
 
   return (
     <div
@@ -354,6 +360,22 @@ export function ContextMenu() {
       >
         <Scissors size={14} /> Cut Block
       </button>
+
+      {isChecklistBlock && (
+        <button
+          type="button"
+          className="block-context-menu-item"
+          onClick={(e) =>
+            handleAction(
+              () => updateBlockContent(block.id, { hideChecked: !hideCheckedItems }),
+              e
+            )
+          }
+        >
+          {hideCheckedItems ? <Eye size={14} /> : <EyeOff size={14} />}{" "}
+          {hideCheckedItems ? "Show checked items" : "Hide checked items"}
+        </button>
+      )}
 
       {isTaskBlock && (
         <>

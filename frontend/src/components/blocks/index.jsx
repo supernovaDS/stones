@@ -321,16 +321,18 @@ const ChecklistBlock = memo(function ChecklistBlock({ block }) {
   const [editingNewItemId, setEditingNewItemId] = useState(null);
   const items = block.content.items ?? [];
   const sortMode = normalizeChecklistSortMode(block.content.sortMode);
+  const hideChecked = Boolean(block.content.hideChecked);
   const displayedItems = useMemo(() => {
     const sorted = sortChecklistItems(items, sortMode);
-    if (!editingNewItemId || sortMode === "default") return sorted;
-    const pinnedIndex = sorted.findIndex((item) => item.id === editingNewItemId);
-    if (pinnedIndex === -1 || pinnedIndex === sorted.length - 1) return sorted;
-    const next = [...sorted];
+    const visible = hideChecked ? sorted.filter((item) => !item.completed) : sorted;
+    if (!editingNewItemId || sortMode === "default") return visible;
+    const pinnedIndex = visible.findIndex((item) => item.id === editingNewItemId);
+    if (pinnedIndex === -1 || pinnedIndex === visible.length - 1) return visible;
+    const next = [...visible];
     const [pinned] = next.splice(pinnedIndex, 1);
     next.push(pinned);
     return next;
-  }, [items, sortMode, editingNewItemId]);
+  }, [items, sortMode, hideChecked, editingNewItemId]);
   const updateItems = (nextItems) => void updateBlockContent(block.id, { items: nextItems });
   const handleCycleSort = () => {
     setEditingNewItemId(null);
@@ -439,13 +441,27 @@ const ChecklistBlock = memo(function ChecklistBlock({ block }) {
             />
           </div>
         ))}
-        <button
-          className="nb-button action justify-self-start"
-          onClick={handleAddItem}
-          type="button"
-        >
-          <Plus size={16} /> Item
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            className="nb-button action"
+            onClick={handleAddItem}
+            type="button"
+          >
+            <Plus size={16} /> Item
+          </button>
+          {hideChecked && completedCount > 0 && (
+            <button
+              className="inline-flex items-center gap-1.5 rounded-md border-2 border-dashed border-stone-400 px-2.5 py-1 text-xs font-bold text-stone-600 transition hover:border-black hover:bg-[#fff6cc] hover:text-black dark:border-[#2a313b] dark:text-[#7a7670] dark:hover:border-[#3a424e] dark:hover:bg-[#1a1f26] dark:hover:text-[#c8c3ba]"
+              data-testid="checklist-hidden-indicator"
+              onClick={() => void updateBlockContent(block.id, { hideChecked: false })}
+              title="Click to show hidden checked items"
+              type="button"
+            >
+              <Eye size={13} />
+              <span>{completedCount} checked hidden</span>
+            </button>
+          )}
+        </div>
       </div>
     </BlockShell>
   );
