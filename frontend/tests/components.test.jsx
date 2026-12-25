@@ -882,6 +882,204 @@ describe("UI Components & Modals", () => {
     expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2", "Buy milk"]);
   });
 
+  it("ContextMenu toggles 'Hide checked items' for checklists, hides checked rows while preserving progress, copies visible items, and persists to DB", async () => {
+    const checklistBlock = {
+      id: "chk_hide_1",
+      pageId: "p1",
+      type: "checklist",
+      order: 1,
+      content: {
+        items: [
+          { id: "h1", text: "Done A", completed: true },
+          { id: "h2", text: "Open 1", completed: false },
+          { id: "h3", text: "Done B", completed: true },
+          { id: "h4", text: "Open 2", completed: false }
+        ],
+        sortMode: "default",
+        hideChecked: false
+      },
+      metadata: {}
+    };
+    const noteBlock = {
+      id: "note_hide_check",
+      pageId: "p1",
+      type: "note",
+      order: 2,
+      content: { text: "Just a note" },
+      metadata: {}
+    };
+
+    useAppStore.setState({
+      blocks: [checklistBlock, noteBlock],
+      contextMenu: { visible: false, x: 0, y: 0, blockId: null }
+    });
+
+    function ChecklistAndMenuHarness() {
+      const liveBlock = useAppStore((s) => s.blocks.find((b) => b.id === "chk_hide_1"));
+      return (
+        <div>
+          {liveBlock ? <BlockCard block={liveBlock} /> : null}
+          <ContextMenu />
+        </div>
+      );
+    }
+
+    await act(async () => {
+      root.render(<ChecklistAndMenuHarness />);
+    });
+
+    const getDisplayedTexts = () =>
+      [...container.querySelectorAll(".checklist-item-row textarea")].map((el) => el.value);
+
+    // Non-checklist block context menu should NOT show Hide checked items
+    await act(async () => {
+      useAppStore.getState().showContextMenu(10, 10, "note_hide_check");
+    });
+    expect(container.querySelector(".block-context-menu").textContent).not.toContain(
+      "Hide checked items"
+    );
+
+    // Checklist context menu shows "Hide checked items"
+    await act(async () => {
+      useAppStore.getState().showContextMenu(10, 10, "chk_hide_1");
+    });
+    const hideBtn = [...container.querySelectorAll(".block-context-menu-item")].find(
+      (b) => b.textContent.trim() === "Hide checked items"
+    );
+    expect(hideBtn).toBeTruthy();
+
+    // Clicking "Hide checked items" hides Done A and Done B, keeps 50% progress, shows indicator
+    await act(async () => {
+      hideBtn.click();
+    });
+    expect(getDisplayedTexts()).toEqual(["Open 1", "Open 2"]);
+    expect(container.textContent).toContain("50%");
+    expect(
+      container.querySelector('[data-testid="checklist-hidden-indicator"]').textContent.trim()
+    ).toBe("2 checked hidden");
+
+    // Persists hideChecked cleanly to Dexie
+    await useAppStore.getState().flushPendingBlockWrites("chk_hide_1");
+    expect((await db.blocks.get("chk_hide_1")).content.hideChecked).toBe(true);
+
+    // Copy from context menu copies only visible unchecked items when checked are hidden
+    const writeTextSpy = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { readText: vi.fn(async () => ""), writeText: writeTextSpy }
+    });
+    await act(async () => {
+      useAppStore.getState().showContextMenu(10, 10, "chk_hide_1");
+    });
+    const copyBtn = [...container.querySelectorAll(".block-context-menu-item")].find(
+      (b) => b.textContent.trim() === "Copy"
+    );
+    await act(async () => {
+      copyBtn.click();
+      await Promise.resolve();
+    });
+    expect(writeTextSpy).toHaveBeenCalledWith("Open 1\nOpen 2");
+
+    // Checking an unchecked item immediately hides it and increments hidden count & progress (75%)
+    const firstCheckbox = container.querySelector('.checklist-item-row input[type="checkbox"]');
+    await act(async () => {
+      firstCheckbox.click();
+    });
+    expect(getDisplayedTexts()).toEqual(["Open 2"]);
+    expect(container.textContent).toContain("75%");
+    expect(
+      container.querySelector('[data-testid="checklist-hidden-indicator"]').textContent.trim()
+    ).toBe("3 checked hidden");
+
+    // Context menu now shows "Show checked items" and restores all items when clicked
+    await act(async () => {
+      useAppStore.getState().showContextMenu(10, 10, "chk_hide_1");
+    });
+    const showBtn = [...container.querySelectorAll(".block-context-menu-item")].find(
+      (b) => b.textContent.trim() === "Show checked items"
+    );
+    expect(showBtn).toBeTruthy();
+    await act(async () => {
+      showBtn.click();
+    });
+    expect(getDisplayedTexts()).toEqual(["Done A", "Open 1", "Done B", "Open 2"]);
+    expect(container.querySelector('[data-testid="checklist-hidden-indicator"]')).toBeNull();
+  });
+
+  it("NoteBlock toolbar becomes sticky via sentinel IntersectionObserver and preserves scroll on format click", async () => {
+    const observers = [];
+    const OriginalIO = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class MockIntersectionObserver {
+      constructor(callback, options) {
+        this.callback = callback;
+        this.options = options;
+        this.observed = [];
+        this.disconnected = false;
+        observers.push(this);
+      }
+      observe(el) {
+        this.observed.push(el);
+      }
+      disconnect() {
+        this.disconnected = true;
+      }
+    };
+
+    try {
+      const noteBlock = {
+        id: "note_sticky_1",
+        pageId: "p1",
+        type: "note",
+        order: 1,
+        content: { html: "<p>Long note body</p>", text: "Long note body" },
+        metadata: {}
+      };
+      useAppStore.setState({ blocks: [noteBlock] });
+
+      await act(async () => {
+        root.render(<BlockCard block={noteBlock} />);
+      });
+
+      const toolbar = container.querySelector(".rte-toolbar");
+      const sentinel = container.querySelector(".rte-toolbar-sentinel");
+      const editor = container.querySelector(".rte-editor");
+      expect(toolbar).toBeTruthy();
+      expect(sentinel).toBeTruthy();
+      expect(toolbar.getAttribute("data-stuck")).toBe("false");
+      expect(toolbar.classList.contains("is-stuck")).toBe(false);
+      expect(observers.length).toBe(1);
+      expect(observers[0].observed).toContain(sentinel);
+
+      // Simulate scrolling past the top of the note block -> toolbar enters stuck floating state
+      await act(async () => {
+        observers[0].callback([
+          { isIntersecting: false, boundingClientRect: { top: -48 } }
+        ]);
+      });
+      expect(toolbar.getAttribute("data-stuck")).toBe("true");
+      expect(toolbar.classList.contains("is-stuck")).toBe(true);
+
+      // Clicking Bold while scrolled focuses editor with preventScroll: true so page doesn't jump
+      const focusSpy = vi.spyOn(editor, "focus");
+      const boldBtn = container.querySelector('.rte-toolbar button[title="Bold"]');
+      await act(async () => {
+        boldBtn.click();
+      });
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+
+      // Simulate scrolling back up -> toolbar returns smoothly to resting state
+      await act(async () => {
+        observers[0].callback([
+          { isIntersecting: true, boundingClientRect: { top: 40 } }
+        ]);
+      });
+      expect(toolbar.getAttribute("data-stuck")).toBe("false");
+      expect(toolbar.classList.contains("is-stuck")).toBe(false);
+    } finally {
+      globalThis.IntersectionObserver = OriginalIO;
+    }
+  });
+
   it("SettingsModal toggles Comfortable and Compact density and persists to localStorage and Dexie", async () => {
     expect(normalizeDensity(undefined)).toBe("comfortable");
     expect(normalizeDensity("invalid")).toBe("comfortable");

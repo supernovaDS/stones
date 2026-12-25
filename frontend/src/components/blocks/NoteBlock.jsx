@@ -175,7 +175,7 @@ function readActiveFormats() {
   }
 }
 
-function RichToolbar({ editorRef }) {
+function RichToolbar({ editorRef, isStuck = false }) {
   const [activeFormats, setActiveFormats] = useState(DEFAULT_FORMATS);
   const [showFontColor, setShowFontColor] = useState(false);
   const formatTimerRef = useRef(null);
@@ -209,7 +209,7 @@ function RichToolbar({ editorRef }) {
     const editor = editorRef.current;
     if (!editor) return;
 
-    editor.focus();
+    editor.focus({ preventScroll: true });
     ensureSelectionInEditor(editor);
 
     if (typeof document.execCommand === "function") {
@@ -242,7 +242,7 @@ function RichToolbar({ editorRef }) {
               const rawHtml = await blob.text();
               const cleanHtml = sanitizeRichHtml(rawHtml);
               if (cleanHtml) {
-                editor.focus();
+                editor.focus({ preventScroll: true });
                 const template = document.createElement("template");
                 template.innerHTML = cleanHtml;
                 insertNodeAtSelection(editor, template.content);
@@ -259,7 +259,7 @@ function RichToolbar({ editorRef }) {
 
       const text = await navigator.clipboard.readText();
       if (text) {
-        editor.focus();
+        editor.focus({ preventScroll: true });
         ensureSelectionInEditor(editor);
         if (typeof document.execCommand === "function" && document.execCommand("insertText", false, text)) {
           editor.dispatchEvent(new Event("input", { bubbles: true }));
@@ -276,7 +276,13 @@ function RichToolbar({ editorRef }) {
   };
 
   return (
-    <div className="rte-toolbar mb-3 flex flex-wrap items-center gap-1.5">
+    <div
+      className={clsx(
+        "rte-toolbar flex flex-wrap items-center gap-1.5",
+        isStuck && "is-stuck"
+      )}
+      data-stuck={isStuck ? "true" : "false"}
+    >
       {/* Bold */}
       <button
         className={clsx("rich-button", activeFormats.bold && "rich-button--active")}
@@ -489,10 +495,32 @@ export const NoteBlock = memo(function NoteBlock({ block }) {
   );
 
   const editorRef = useRef(null);
+  const toolbarSentinelRef = useRef(null);
+  const [isToolbarStuck, setIsToolbarStuck] = useState(false);
   const [activeLink, setActiveLink] = useState(null);
   const isInitializing = useRef(false);
   const lastPushedHtml = useRef(null);
   const popoverTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    const sentinel = toolbarSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver !== "function") return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        const stuck = !entry.isIntersecting && entry.boundingClientRect.top < 12;
+        setIsToolbarStuck((prev) => (prev === stuck ? prev : stuck));
+      },
+      {
+        rootMargin: "-12px 0px 0px 0px",
+        threshold: 0
+      }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -601,8 +629,14 @@ export const NoteBlock = memo(function NoteBlock({ block }) {
 
   return (
     <BlockShell block={block}>
-      <RichToolbar editorRef={editorRef} />
-      <div className="relative">
+      <div className="rte-note-body">
+        <div
+          ref={toolbarSentinelRef}
+          className="rte-toolbar-sentinel"
+          aria-hidden="true"
+        />
+        <RichToolbar editorRef={editorRef} isStuck={isToolbarStuck} />
+        <div className="relative">
         <div
           className="nb-textarea rte-editor min-h-36 w-full px-4 py-3 text-base leading-7"
           contentEditable
@@ -669,6 +703,7 @@ export const NoteBlock = memo(function NoteBlock({ block }) {
             </a>
           </div>
         )}
+        </div>
       </div>
       {linkedTasks.length ? (
         <div className="mt-4 rounded-lg border-[3px] border-black bg-[#f1f5ff] p-3 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">

@@ -494,11 +494,16 @@
     }
 
     /* Note block rich formats horizontal scroll bar */
+    .rte-toolbar-sentinel {
+      margin-top: -0.3rem;
+    }
     .rte-toolbar {
+      top: 0.75rem;
+      margin: 0 0 0.5rem;
+      padding: 0.35rem 0.45rem !important;
       flex-wrap: nowrap !important;
       overflow-x: auto !important;
       -webkit-overflow-scrolling: touch !important;
-      padding-bottom: 0.25rem !important;
     }
     .rte-toolbar::-webkit-scrollbar {
       display: none !important;

@@ -800,6 +800,92 @@
 
   /* ── Rich Text Editor ────────────────────────────────────────── */
 
+  .rte-note-body {
+    position: relative;
+  }
+
+  .rte-toolbar-sentinel {
+    position: relative;
+    height: 0;
+    width: 100%;
+    margin-top: -0.4rem;
+    pointer-events: none;
+  }
+
+  .rte-toolbar {
+    position: sticky;
+    top: 0.75rem;
+    z-index: 20;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 0.55rem;
+    padding: 0.4rem 0.5rem;
+    border: var(--st-bw-control) solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: 0 0 0 0 rgba(17, 17, 17, 0), 0 0 0 0 rgba(17, 17, 17, 0);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+    opacity: 1;
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      backdrop-filter 200ms ease,
+      opacity 180ms ease;
+  }
+
+  .rte-toolbar.is-stuck {
+    border-color: rgba(17, 17, 17, 0.82);
+    background: rgba(255, 253, 246, 0.68);
+    box-shadow: var(--st-shadow-sm);
+    backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    opacity: 0.84;
+  }
+
+  .rte-toolbar.is-stuck .rich-button {
+    background: rgba(255, 255, 255, 0.76);
+  }
+
+  .rte-toolbar.is-stuck:hover,
+  .rte-toolbar.is-stuck:focus-within {
+    border-color: #111111;
+    background: rgba(255, 253, 246, 0.92);
+    opacity: 1;
+  }
+
+  .rte-toolbar.is-stuck:hover .rich-button,
+  .rte-toolbar.is-stuck:focus-within .rich-button {
+    background: #ffffff;
+  }
+
+  .dark .rte-toolbar {
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0);
+  }
+
+  .dark .rte-toolbar.is-stuck {
+    border-color: rgba(48, 56, 68, 0.9);
+    background: rgba(12, 14, 17, 0.7);
+    box-shadow: var(--st-shadow-sm);
+  }
+
+  .dark .rte-toolbar.is-stuck .rich-button {
+    background: rgba(18, 21, 26, 0.78);
+  }
+
+  .dark .rte-toolbar.is-stuck:hover,
+  .dark .rte-toolbar.is-stuck:focus-within {
+    border-color: var(--dark-border);
+    background: rgba(12, 14, 17, 0.92);
+    opacity: 1;
+  }
+
+  .dark .rte-toolbar.is-stuck:hover .rich-button,
+  .dark .rte-toolbar.is-stuck:focus-within .rich-button {
+    background: var(--dark-surface-raised);
+  }
+
   .rich-button--active {
     background: #ffdc4a !important;
     transform: translate(1px, 1px) !important;
