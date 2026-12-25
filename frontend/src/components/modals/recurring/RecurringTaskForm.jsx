@@ -25,22 +25,33 @@ export function RecurringTaskForm({
   onAddSubtask,
   onUpdateSubtask,
   onDeleteSubtask,
+  fieldErrors = {},
   onCancel,
   onSubmit
 }) {
   return (
-    <form id="recurring-form" onSubmit={onSubmit} className="grid gap-4">
-      <label className="grid gap-1 text-sm font-black">
-        Title
-        <input
-          autoFocus
-          className="nb-input w-full px-3 py-2 font-bold"
-          onChange={(e) => onTitleChange(e.target.value)}
-          placeholder="e.g. Work out, Water plants"
-          required
-          value={title}
-        />
-      </label>
+    <form id="recurring-form" noValidate onSubmit={onSubmit} className="grid gap-4">
+      <div className="grid gap-1">
+        <label className="grid gap-1 text-sm font-black" htmlFor="recurring-title">
+          Title
+          <input
+            id="recurring-title"
+            aria-describedby={fieldErrors.title ? "recurring-title-error" : undefined}
+            aria-invalid={Boolean(fieldErrors.title)}
+            autoFocus
+            className="nb-input w-full px-3 py-2 font-bold"
+            onChange={(e) => onTitleChange(e.target.value)}
+            placeholder="e.g. Work out, Water plants"
+            required
+            value={title}
+          />
+        </label>
+        {fieldErrors.title ? (
+          <p id="recurring-title-error" className="st-field-error" role="alert">
+            {fieldErrors.title}
+          </p>
+        ) : null}
+      </div>
 
       <label className="grid gap-1 text-sm font-black">
         Notes / Subtext (optional)
@@ -112,27 +123,47 @@ export function RecurringTaskForm({
       )}
 
       <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <label className="grid gap-1 text-sm font-black">
-          Starts On
-          <input
-            className="nb-input w-full px-3 py-2 font-bold disabled:opacity-75 disabled:cursor-not-allowed"
-            onChange={(e) => onStartDateChange(e.target.value)}
-            required
-            type="date"
-            value={startDate}
-            disabled={isEditing}
-          />
-        </label>
-        <label className="grid gap-1 text-sm font-black">
-          Ends On (optional)
-          <input
-            className="nb-input w-full px-3 py-2 font-bold"
-            min={startDate}
-            onChange={(e) => onEndDateChange(e.target.value)}
-            type="date"
-            value={endDate}
-          />
-        </label>
+        <div className="grid gap-1">
+          <label className="grid gap-1 text-sm font-black" htmlFor="recurring-start-date">
+            Starts On
+            <input
+              id="recurring-start-date"
+              aria-describedby={fieldErrors.startDate ? "recurring-start-error" : undefined}
+              aria-invalid={Boolean(fieldErrors.startDate)}
+              className="nb-input w-full px-3 py-2 font-bold disabled:opacity-75 disabled:cursor-not-allowed"
+              onChange={(e) => onStartDateChange(e.target.value)}
+              required
+              type="date"
+              value={startDate}
+              disabled={isEditing}
+            />
+          </label>
+          {fieldErrors.startDate ? (
+            <p id="recurring-start-error" className="st-field-error" role="alert">
+              {fieldErrors.startDate}
+            </p>
+          ) : null}
+        </div>
+        <div className="grid gap-1">
+          <label className="grid gap-1 text-sm font-black" htmlFor="recurring-end-date">
+            Ends On (optional)
+            <input
+              id="recurring-end-date"
+              aria-describedby={fieldErrors.endDate ? "recurring-end-error" : undefined}
+              aria-invalid={Boolean(fieldErrors.endDate)}
+              className="nb-input w-full px-3 py-2 font-bold"
+              min={startDate}
+              onChange={(e) => onEndDateChange(e.target.value)}
+              type="date"
+              value={endDate}
+            />
+          </label>
+          {fieldErrors.endDate ? (
+            <p id="recurring-end-error" className="st-field-error" role="alert">
+              {fieldErrors.endDate}
+            </p>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">

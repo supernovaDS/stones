@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://supernovads.github.io/stones/sitemap.xml

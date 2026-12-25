@@ -3,20 +3,35 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/png" href="/stones_logo_2.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f4f6f2" />
-  <title>Stones</title>
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem("stones-theme");
-        if (t === "dark") document.documentElement.classList.add("dark");
-        var d = localStorage.getItem("stones-density");
-        document.documentElement.dataset.density = d === "compact" ? "compact" : "comfortable";
-      } catch (e) {}
-    })();
-  </script>
+  <title>Stones — Offline-First Workspace</title>
+  <meta name="description" content="An offline-first, Neo-Brutalist workspace for notes, tasks, recurring schedules, calendars, and habit analytics." />
+  <meta name="theme-color" content="#fff7e8" />
+  <link rel="canonical" href="https://stones-drab.vercel.app/" />
+
+  <!-- Favicons & App Icons -->
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Stones" />
+  <meta property="og:url" content="https://stones-drab.vercel.app/" />
+  <meta property="og:title" content="Stones — Offline-First Neo-Brutalist Workspace" />
+  <meta property="og:description" content="Notes, tasks, recurring schedules, monthly calendar, and habit analytics in a fast offline-first Bento workspace." />
+  <meta property="og:image" content="https://stones-drab.vercel.app/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Stones Neo-Brutalist workspace preview with tasks, checklist progress, and habit streak heatmap" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Stones — Offline-First Neo-Brutalist Workspace" />
+  <meta name="twitter:description" content="Notes, tasks, recurring schedules, monthly calendar, and habit analytics in a fast offline-first Bento workspace." />
+  <meta name="twitter:image" content="https://stones-drab.vercel.app/og-image.png" />
+  <meta name="twitter:image:alt" content="Stones Neo-Brutalist workspace preview" />
 </head>
 
 <body>

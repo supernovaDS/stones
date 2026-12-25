@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthPage } from "../src/components/auth/AuthPage";
 import { BlockCard } from "../src/components/blocks";
 import { Sidebar } from "../src/components/layout/Sidebar";
 import { ArchivedPagesModal } from "../src/components/modals/ArchivedPagesModal";
@@ -1154,5 +1155,80 @@ describe("UI Components & Modals", () => {
     });
     expect(await db.blocks.get("section_banner_sec_proj")).toBeUndefined();
     expect(await db.blocks.get("section_pin_sec_proj")).toBeUndefined();
+  });
+
+  it("ImageBlock falls back to file name when caption is empty string, and forms render accessible inline error states & legal links", async () => {
+    // 1. ImageBlock alt fallback when caption is ""
+    const imgBlock = {
+      id: "img_alt_test",
+      pageId: "p1",
+      type: "image",
+      order: 1,
+      content: {
+        images: [{ dataUrl: "data:image/png;base64,iVBORw0KGgo=", name: "sprint-board.png", caption: "" }]
+      },
+      metadata: {}
+    };
+    useAppStore.setState({ blocks: [imgBlock] });
+    await act(async () => {
+      root.render(<BlockCard block={imgBlock} />);
+    });
+    const renderedImg = container.querySelector("img");
+    expect(renderedImg?.getAttribute("alt")).toBe("sprint-board.png");
+
+    // 2. TaskModal shows inline aria-invalid errors on empty submission and clears them on typing
+    const onSubmitTask = vi.fn();
+    await act(async () => {
+      root.render(<TaskModal initialParams={{}} onClose={() => {}} onSubmit={onSubmitTask} />);
+    });
+    await act(async () => {
+      container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(onSubmitTask).not.toHaveBeenCalled();
+    const taskTitleInput = container.querySelector("#task-modal-title");
+    const taskDeadlineInput = container.querySelector("#task-modal-deadline");
+    expect(taskTitleInput?.getAttribute("aria-invalid")).toBe("true");
+    expect(taskDeadlineInput?.getAttribute("aria-invalid")).toBe("true");
+    expect(container.querySelector("#task-modal-title-error")?.textContent).toContain("task title");
+    expect(container.querySelector("#task-modal-deadline-error")?.textContent).toContain("deadline");
+
+    await act(async () => {
+      setNativeValue(taskTitleInput, "Ship polish");
+      taskTitleInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(taskTitleInput?.getAttribute("aria-invalid")).toBe("false");
+
+    // 3. AuthPage renders inline field errors, aria-hidden Google SVG, and legal/support links
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <AuthPage />
+        </AuthProvider>
+      );
+    });
+    const googleSvg = container.querySelector("button svg");
+    expect(googleSvg?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector('a[href="/privacy.html"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/terms.html"]')).toBeTruthy();
+
+    await act(async () => {
+      container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(container.querySelector("#auth-email")?.getAttribute("aria-invalid")).toBe("true");
+    expect(container.querySelector("#auth-password")?.getAttribute("aria-invalid")).toBe("true");
+    expect(container.querySelector("#auth-email-error")).toBeTruthy();
+    expect(container.querySelector("#auth-password-error")).toBeTruthy();
+
+    // 4. SettingsModal surfaces About & Legal links
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <SettingsModal syncStatus={{ phase: "synced", isOnline: true }} />
+        </AuthProvider>
+      );
+    });
+    expect(container.querySelector('a[href="/privacy.html"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/terms.html"]')).toBeTruthy();
+    expect(container.querySelector('a[href="https://supernovads.github.io/stones/"]')).toBeTruthy();
   });
 });

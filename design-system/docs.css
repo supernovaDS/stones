@@ -1283,8 +1283,38 @@ body.ds-body {
 
 @media (max-width: 640px) {
   .ds-topbar {
-    position: static;
-    padding: 0.65rem 1rem;
+    position: sticky;
+    top: 0;
+    flex-wrap: nowrap;
+    min-height: 3.15rem;
+    padding: 0.5rem 0.75rem;
+    gap: 0.45rem;
+  }
+
+  .ds-breadcrumb-root,
+  .ds-breadcrumb-sep {
+    display: none;
+  }
+
+  .ds-topbar-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 0.35rem;
+  }
+
+  .ds-ctrl-seg button {
+    height: 1.65rem;
+    padding: 0 0.45rem;
+    font-size: 0.7rem;
+  }
+
+  .ds-topbar-actions .ds-ctrl-btn {
+    height: 1.9rem;
+    padding: 0 0.5rem;
+  }
+
+  .ds-topbar-actions .ds-ctrl-btn span {
+    display: none;
   }
 
   .ds-content {

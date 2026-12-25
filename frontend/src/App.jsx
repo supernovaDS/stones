@@ -91,6 +91,10 @@ function App() {
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isNotFoundRoute, setIsNotFoundRoute] = useState(() => {
+    const pathname = window.location.pathname || "/";
+    return pathname !== "/" && pathname !== "/index.html";
+  });
 
   // ── Scroll position persistence ──────────────────────────────
   const scrollPositionsRef = useRef({});
@@ -372,6 +376,49 @@ function App() {
       setError(undefined);
     }
   }, [error, setError]);
+
+  if (isNotFoundRoute) {
+    return (
+      <main className="app-shell grid min-h-screen place-items-center p-4">
+        <section className="modal-card w-[min(92vw,460px)] p-6">
+          <div className="mb-4 flex items-center gap-3">
+            <img
+              alt="Stones logo"
+              className="h-12 w-12 rounded-lg border-[3px] border-black object-cover shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:shadow-[3px_3px_0_#000]"
+              src="/stones_logo_2.png"
+            />
+            <span className="inline-block rounded-md border-2 border-black bg-[#ffdc4a] px-2.5 py-0.5 text-xs font-black uppercase tracking-wider dark:border-[#1e232a] dark:bg-[#7a6200] dark:text-white">
+              Error 404
+            </span>
+          </div>
+          <h1 className="mb-2 text-3xl font-black">Page not found</h1>
+          <p className="mb-6 text-sm font-bold text-stone-600 dark:text-[#9a958d]">
+            That route does not exist in Stones. Return to your workspace to continue.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="nb-button action"
+              onClick={() => {
+                window.history.replaceState(null, "", "/");
+                setIsNotFoundRoute(false);
+              }}
+              type="button"
+            >
+              Back to Stones
+            </button>
+            <a
+              className="nb-button"
+              href="https://supernovads.github.io/stones/"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Design System
+            </a>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   if (auth.loading) {
     return (

@@ -1,10 +1,16 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
-import { X, LogOut, User, Moon, Sun, Trash2, Archive } from "lucide-react";
+import { X, LogOut, User, Moon, Sun, Trash2, Archive, ExternalLink } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useAuth } from "../../contexts/AuthContext";
 import { useAppStore } from "../../store/useAppStore";
 import { SyncStatusIndicator } from "../sync/SyncStatusIndicator";
+
+const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL?.trim();
+const SUPPORT_HREF = SUPPORT_EMAIL
+  ? `mailto:${SUPPORT_EMAIL}`
+  : "https://github.com/supernovaDS/stones/issues";
+const SUPPORT_LABEL = SUPPORT_EMAIL || "Support & Issues";
 
 const DENSITY_TABS = [
   { id: "comfortable", label: "Comfortable" },
@@ -234,6 +240,56 @@ export function SettingsModal({ syncStatus }) {
                 <Trash2 size={16} className="shrink-0" /> Open Bin
               </button>
             </div>
+          </div>
+        </div>
+
+        <div className="mt-8">
+          <p className="mb-4 text-sm font-black uppercase tracking-wide text-stone-700 dark:text-[#7a7670]">
+            About &amp; Legal
+          </p>
+          <div className="settings-option-card flex flex-wrap items-center justify-between gap-3 rounded-xl border-[3px] border-[#111111] bg-white p-4 shadow-[4px_4px_0_#111] dark:border-[#1e232a] dark:bg-[#12151a] dark:shadow-[3px_3px_0_#000]">
+            <div>
+              <p className="text-base font-black">Stones Workspace</p>
+              <p className="text-xs font-bold text-stone-500 dark:text-[#7a7670]">
+                Privacy, terms, design system, and support
+              </p>
+            </div>
+            <nav aria-label="Legal and support links" className="flex flex-wrap items-center gap-3 text-xs font-black">
+              <a
+                className="underline underline-offset-4 hover:opacity-75"
+                href="/privacy.html"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Privacy
+              </a>
+              <a
+                className="underline underline-offset-4 hover:opacity-75"
+                href="/terms.html"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Terms
+              </a>
+              <a
+                className="inline-flex items-center gap-1 underline underline-offset-4 hover:opacity-75"
+                href={SUPPORT_HREF}
+                rel={SUPPORT_EMAIL ? undefined : "noopener noreferrer"}
+                target={SUPPORT_EMAIL ? undefined : "_blank"}
+              >
+                {SUPPORT_LABEL}
+                {!SUPPORT_EMAIL && <ExternalLink size={12} aria-hidden="true" />}
+              </a>
+              <a
+                className="inline-flex items-center gap-1 underline underline-offset-4 hover:opacity-75"
+                href="https://supernovads.github.io/stones/"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Design System
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            </nav>
           </div>
         </div>
       </div>

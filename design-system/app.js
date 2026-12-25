@@ -1215,6 +1215,38 @@ export function initDesignSystem() {
 
   // 30. Demo Heatmap
   renderDemoHeatmap();
+
+  // 31. Core Primitives: Input Validation Error State demo
+  const errorInput = document.getElementById("demo-error-input");
+  const errorMsg = document.getElementById("demo-error-msg");
+  const errorToggle = document.getElementById("demo-error-toggle");
+
+  const setDemoInputError = (invalid) => {
+    if (!errorInput || !errorMsg) return;
+    errorInput.classList.toggle("is-error", invalid);
+    errorInput.setAttribute("aria-invalid", String(invalid));
+    errorMsg.hidden = !invalid;
+    if (errorToggle) {
+      errorToggle.textContent = invalid ? "Mark valid" : "Trigger error";
+    }
+  };
+
+  errorToggle?.addEventListener("click", () => {
+    const isInvalid = errorInput?.getAttribute("aria-invalid") === "true";
+    if (isInvalid) {
+      if (errorInput) errorInput.value = "team@stones.app";
+      setDemoInputError(false);
+    } else {
+      if (errorInput) errorInput.value = "not-an-email";
+      setDemoInputError(true);
+    }
+  });
+
+  errorInput?.addEventListener("input", () => {
+    const val = errorInput.value.trim();
+    const looksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+    setDemoInputError(!looksValid);
+  });
 }
 
 if (typeof document !== "undefined" && document.readyState !== "loading") {

@@ -787,7 +787,7 @@ const ImageBlock = memo(function ImageBlock({ block }) {
 
       {currentImage.dataUrl ? (
         <ImageCanvas
-          alt={currentImage.caption ?? currentImage.name ?? "Workspace image"}
+          alt={currentImage.caption?.trim() || currentImage.name || "Workspace image"}
           dataUrl={currentImage.dataUrl}
           doDrag={doDrag}
           endDrag={endDrag}
@@ -861,7 +861,7 @@ const ImageBlock = memo(function ImageBlock({ block }) {
               </button>
             </div>
             <ImageCanvas
-              alt={currentImage.caption ?? currentImage.name ?? "Workspace image"}
+              alt={currentImage.caption?.trim() || currentImage.name || "Workspace image"}
               dataUrl={currentImage.dataUrl}
               doDrag={doDrag}
               endDrag={endDrag}
